@@ -1,7 +1,9 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tadar/study/ask_claude.dart';
 import 'package:tadar/study/content/course.dart';
+import 'package:tadar/study/content/papers.dart';
 import 'package:tadar/study/content/terms.dart';
 import 'package:tadar/study/dsp.dart';
 import 'package:tadar/study/model.dart';
@@ -1455,6 +1457,221 @@ void main() {
     expect(conv(pair, pair).v, [1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1]);
   });
 
+  test('the past papers', () {
+    Part part(String key) => {
+      for (final p in papers)
+        for (final q in p.problems)
+          for (final a in q.parts) p.key(q, a): a,
+    }[key]!;
+    List<StemRow> stems(String key) =>
+        part(key).solution.whereType<Stems>().expand((s) => s.rows).toList();
+    Dft shownDft(String key) => part(key).solution.whereType<Dft>().single;
+    Trace trace(String key, [int i = 0]) =>
+        part(key).solution.whereType<Graph>().elementAt(i).traces.single;
+    // The words of a solution have to contain what was worked out here.
+    void says(String key, String tex) =>
+        expect(part(key).solution.map(plain).join('\n'), contains(tex), reason: key);
+    void same(Sig s, num Function(int n) want) {
+      for (var n = s.start; n <= s.end; n++) {
+        expect(s[n], closeTo(want(n), 1e-9), reason: '$n');
+      }
+    }
+
+    // 24b.1: run the recursion itself, as corrected and as printed.
+    num run(num Function(int) x, int n, int on) =>
+        n < -9 ? 0 : (n >= on ? run(x, n - 1, on) / 2 : 0) + x(n);
+    num step(int n) => n >= 0 ? 1 : 0;
+    num delta(int n) => n == 0 ? 1 : 0;
+    same(stems('24b.1א').single.sig, (n) => run(step, n, 1));
+    expect([for (var n = 0; n < 5; n++) run(step, n, 2)], [1, 1, 3 / 2, 7 / 4, 15 / 8]);
+    for (var n = 0; n < 12; n++) {
+      expect(run(step, n, 1), 2 - pow(2, -n));
+      expect(trace('24b.1ג').at(n * 1.0, const []), run(delta, n, 1));
+      num x(int n) => n >= 0 && n < 7 ? sin(n * 2.3) : 0;
+      final sum = [for (var k = 0; k < 40; k++) pow(2, -k) * x(n - k)].reduce((a, b) => a + b);
+      expect(run(x, n, 1), closeTo(sum, 1e-9));
+      if (n > 0) expect(run(delta, n, 2), 0); // as printed, only an impulse comes out
+    }
+
+    // 24b.2, at every angle; then the answer to its last part.
+    C h(double w) => c(0.5) + e(-w) + c(0.5) * e(-2 * w);
+    same(stems('24b.2א').single.sig, (n) => {0: 0.5, 1: 1, 2: 0.5}[n] ?? 0);
+    for (var w = -0.95; w < 1; w += 0.1) {
+      expect(trace('24b.2ג').at(w, const []), closeTo(h(w * pi).abs, 1e-9));
+      expect(trace('24b.2ד').at(w, const []), closeTo(h(w * pi).angle, 1e-9));
+    }
+    expect((c(1) / h(pi / 4)).near(c(sqrt2 - 1, sqrt2 - 1)), isTrue);
+    says('24b.2ה', r'(\sqrt2-1)+(\sqrt2-1)j');
+
+    // 24b.3: the coefficients of the drawing, and the sum at π/2.
+    double saw(double t) {
+      final s = t % (2 * pi);
+      return s == 0 ? 0 : (pi - s) / 2;
+    }
+
+    for (var n = 1; n < 6; n++) {
+      // −j/n: a sine of height 1/n.
+      expect(line(saw, n / (2 * pi), 2 * pi).near(c(0, -1 / n), 1e-3), isTrue);
+    }
+    final leibniz = [for (var i = 0; i < 100000; i++) (i.isEven ? 1 : -1) / (2 * i + 1)];
+    expect(leibniz.reduce((a, b) => a + b), closeTo(pi / 4, 1e-4));
+
+    // 25a.1
+    double wave(double t) => sin(pi * t + pi / 4) * cos(pi * t / 4 - pi / 2);
+    expect(freqs(wave, 8), [3 / 8, 5 / 8]);
+    expect(line(wave, 3 / 8, 8).near(C.polar(0.5, pi / 4)), isTrue);
+    expect(line(wave, 5 / 8, 8).near(C.polar(0.5, -3 * pi / 4)), isTrue);
+    // How many lines a sampled signal lights up, up to half the sampling rate.
+    Set<int> lit(Wave x, int samples, double length) => {
+      for (var k = 0; k <= samples / 2; k++)
+        if (dft([for (var n = 0; n < samples; n++) x(n * length / samples)], k).abs > 1e-6) k,
+    };
+    bool clean(Wave x, List<double> fs, int samples, double length) {
+      final want = {for (final f in fs) f * length};
+      final got = lit(x, samples, length);
+      return got.length == want.length && got.every((k) => want.any((w) => (w - k).abs() < 1e-9));
+    }
+
+    final lengths = [for (var m = 1; m <= 400; m++) m / 4];
+    expect(lengths.where((l) => clean(wave, [3 / 8, 5 / 8], 24, l)), [8, 16]);
+    for (var k = 0; k <= 12; k++) {
+      final f = dft([for (var n = 0; n < 24; n++) wave(n * 16 / 24)], k) * c(2 / 24);
+      expect(trace('25a.1ד').at(k / 16, const []), closeTo(f.abs, 1e-9));
+      if (f.abs > 1e-6) expect(trace('25a.1ד', 1).at(k / 16, const []), closeTo(f.angle, 1e-9));
+    }
+
+    // Every drawn DFT, and every sum of cosines, against the definition.
+    void drawn(String key, List<C> want) {
+      final b = shownDft(key);
+      for (var k = b.from; k <= b.to; k++) {
+        final (re, im) = b[k];
+        expect(c(re, im).near(want[k % want.length]), isTrue, reason: '$key, $k');
+      }
+    }
+
+    void cosines(String key, List<num> x) {
+      final tex = RegExp(r'x\[n\]=(1\+|\\tfrac23\+)[^$]*')
+          .firstMatch(
+            part(key).solution.whereType<Steps>().single.steps.map((s) => s.tex).join('\$'),
+          )![0]!
+          .substring(5);
+      for (var n = -6; n < 12; n++) {
+        expect(
+          texValue(tex, vars: {'n': c(n)}).near(c(x[n % x.length])),
+          isTrue,
+          reason: '$key $n',
+        );
+      }
+    }
+
+    for (final (key, x) in [
+      ('25a.2', [1, -1, 3, 1]),
+      ('26b.2', [1, 1, 1, 1, 0, 0]),
+    ]) {
+      drawn('$keyא', [for (var k = 0; k < x.length; k++) dft(x, k)]);
+      cosines('$keyב', x);
+    }
+
+    // 25a.3: from its impulse response back to what was given.
+    final s3 = stems('25a.3ג').single.sig;
+    for (var f = -0.5; f <= 0.5; f += 0.07) {
+      final back = [for (var k = s3.start; k <= s3.end; k++) c(s3[k]) * e(-2 * pi * f * k)]
+          .reduce((a, b) => a + b);
+      expect(back.near(c(1, -sin(2 * pi * f))), isTrue);
+    }
+    for (var n = -5; n < 9; n++) {
+      double x(int n) => cos(pi / 2 * n);
+      final out = [for (var k = -3; k <= 3; k++) s3[k] * x(n - k)].reduce((a, b) => a + b);
+      expect(out, closeTo(sqrt2 * cos(pi / 2 * n - pi / 4), 1e-9));
+    }
+
+    // 25b.1: all the solutions there are, found by trying, are the two shown.
+    const r25 = Sig([2, 3, -2, -2, 1], -2);
+    List<num> miss(List<num> s) {
+      final all = Sig([for (final v in s) v.toDouble()], -1);
+      final inner = Sig([
+        for (var n = -1; n <= 1; n++) 2 * all[n] - const Sig([1, -1])[n],
+      ], -1);
+      final got = conv(all, inner);
+      return [for (var n = -2; n <= 2; n++) got[n] - r25[n]];
+    }
+
+    final found = [
+      for (var a = -16; a <= 16; a++)
+        for (var b = -16; b <= 16; b++)
+          for (var g = -16; g <= 16; g++)
+            if (miss([a / 4, b / 4, g / 4]).every((m) => m == 0)) [a / 4, b / 4, g / 4],
+    ];
+    expect(found, [
+      [-1, -0.5, 0.5],
+      [1, 1, -1],
+    ]);
+    expect(stems('25b.1ב').map((r) => r.sig.trimmed.v), unorderedEquals(found));
+
+    // The filters: height, angle and kind.
+    for (final (key, sign) in [('25b.2', 1), ('26a.2', 1), ('26b.3', -1)]) {
+      C at(double f) => c(0.5) + c(0.5 * sign) * e(-4 * pi * f);
+      for (var f = 0.0; f <= 0.5; f += 1 / 48) {
+        expect(trace('$keyא').at(f, const []), closeTo(at(f).abs, 1e-9), reason: '$key $f');
+        final angle = trace('$keyא', 1).at(f, const []);
+        at(f).abs < 1e-9
+            ? expect(angle, isNaN)
+            : expect(angle, closeTo(at(f).angle, 1e-9), reason: '$key $f');
+      }
+      says('$keyב', sign == 1 ? '**Band-Stop**' : '**Band-Pass**');
+      expect(at(0).abs, closeTo(sign == 1 ? 1 : 0, 1e-9));
+      expect(at(0.25).abs, closeTo(sign == 1 ? 0 : 1, 1e-9));
+      expect(at(0.5).abs, closeTo(sign == 1 ? 1 : 0, 1e-9));
+    }
+
+    // 25b.3, with the impossible F[0] as printed.
+    final f9 = whole(9, [c(sqrt(3), -1), c(1, sqrt(3)), c(-1), c(2, -2), c(3)]);
+    drawn('25b.3א', f9);
+    expect(idft(f9, 0).near(c(10 + sqrt(3), -1) / c(9)), isTrue);
+    expect(idft(f9, 3).near(c(sqrt(3) - 2, -1) / c(9)), isTrue);
+    says('25b.3ב', r'\tfrac{10+\sqrt3-j}9');
+    says('25b.3ב', r'\tfrac{\sqrt3-2-j}9');
+
+    // 26a.1 and 26a.3
+    const s26 = Sig([-1, 1, 2]);
+    final square = conv(s26, s26);
+    same(const Sig([1, -2, -1, 3, 4, 0]), (n) => square[n] + const Sig([0, 0, 2, -1])[n]);
+    says('26a.1א', r'\Delta_S=\{\underset{\uparrow}{-1},1,2\}');
+    final [_, stepOut] = stems('26a.1ב');
+    same(
+      stepOut.sig,
+      (n) => [for (var k = 0; k <= 2; k++) s26[k] * step(n - k)].reduce((a, b) => a + b),
+    );
+    final f4 = whole(4, [c(8), c(3, 1), c(2)]);
+    drawn('26a.3א', f4);
+    same(stems('26a.3ב').single.sig, (n) {
+      final v = idft(f4, n);
+      expect(v.im, closeTo(0, 1e-9));
+      return v.re;
+    });
+
+    // 26b.1: the lines each sampling lights up decide the drawing.
+    double four(double t) => 4 * pow(cos(1.2 * pi * t), 2) + 2 * pow(cos(3 * pi * t), 2) - 3;
+    expect(freqs(four, 5 / 3).map((f) => f.toStringAsFixed(6)), ['1.200000', '3.000000']);
+    expect(line(four, 1.2, 5 / 3).near(c(2)), isTrue);
+    expect(line(four, 3, 5 / 3).near(c(1)), isTrue);
+    expect(mean(four, 5 / 3).near(c(0)), isTrue);
+    expect(clean(four, [1.2, 3], 100, 10), isTrue);
+    expect(clean(four, [1.2, 3], 100, 4), isFalse);
+    says('26b.1ג', '(iii)');
+    says('26b.1ד', '(iv)');
+    for (final (key, length) in [('26b.1ג', 4.0), ('26b.1ד', 10.0)]) {
+      final x = [for (var n = 0; n < 100; n++) four(n * length / 100)];
+      for (var k = 0; k <= 5 * length; k++) {
+        expect(
+          trace(key).at(k / length, const []),
+          closeTo(dft(x, k).abs * 2 / 100, 1e-9),
+          reason: '$key $k',
+        );
+      }
+    }
+  });
+
   test('every printed equation holds, unless it sets a value or a condition', () {
     // Pseudo-random signals and arbitrary numbers: an identity can't pass by luck.
     double noise(double n, int s) => sin(n * 12.9898 + s * 7.3) * 2;
@@ -1480,6 +1697,8 @@ void main() {
       r'\frac{aN}2e^{\varphi j}', r'\frac{aN}2', r'\pi\big(1-\frac1N\big)', //
       'T(x)', 'a^2', '2ab', '2q', '2a^2', '4ab-a', '2m-1', 'b^2', 'a+b', 'u[n]',
       r'\cos\theta', r'\bar x[n]', r'\bar y', //
+      r'\frac N2', 'u[k]', 'a(2b-1)+2ab', r'x\big(t+\frac53\big)', //
+      r'-\frac12x[1]+x[0]+\frac12x[-1]', //
       r'-6\pi f', r'4\pi f', r'1+2\cos(2\pi f)', r'\cos(2\pi f)', //
     };
     var held = 0;
@@ -1542,6 +1761,17 @@ void main() {
       }
     }
 
+    vars['w'] = e(2 * pi / 3); // what the papers call w
+    for (final p in papers) {
+      for (final q in p.problems) {
+        for (final a in q.parts) {
+          for (final b in a.solution) {
+            block(p.key(q, a), b);
+          }
+        }
+      }
+    }
+    vars['w'] = c(1.1, 0.4);
     for (final l in lessons) {
       for (final card in l.cards) {
         for (final b in card.blocks) {

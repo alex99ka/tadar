@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 import pymupdf
-from PIL import Image
+from PIL import Image, ImageOps
 
 SHOTS = {
     "e1_cos3": ("exe1", 11, 0.300, 0.590, 0.700, 0.655),
@@ -107,6 +107,22 @@ SHOTS = {
     "l22_h": (22, 3, 0.020, 0.215, 0.800, 0.410),
     "l23_mean": (23, 1, 0.225, 0.576, 0.780, 0.650),
     "l23_three": (23, 3, 0.460, 0.546, 0.680, 0.650),
+    "x24b_q1": ("24b", 3, 0.227, 0.271, 0.852, 0.547),
+    "x24b_q2": ("24b", 13, 0.152, 0.271, 0.782, 0.509),
+    "x24b_q3": ("24b", 23, 0.230, 0.271, 0.853, 0.650),
+    "x25a_q1": ("25a", 3, 0.231, 0.271, 0.857, 0.512),
+    "x25a_q2": ("25a", 13, 0.158, 0.271, 0.788, 0.425),
+    "x25a_q3": ("25a", 23, 0.284, 0.271, 0.857, 0.524),
+    "x25b_q1": ("25b", 2, 0.320, 0.271, 0.851, 0.587),
+    "x25b_q2": ("25b", 7, 0.153, 0.271, 0.780, 0.444),
+    "x25b_q3": ("25b", 12, 0.231, 0.271, 0.853, 0.512),
+    "x26a_q1": ("26a", 3, 0.230, 0.269, 0.850, 0.627),
+    "x26a_q2": ("26a", 13, 0.158, 0.271, 0.783, 0.445),
+    "x26a_q3": ("26a", 23, 0.228, 0.271, 0.848, 0.469),
+    "x26b_q1": ("26b", 3, 0.231, 0.270, 0.852, 0.810),
+    "x26b_q1d": ("26b", 5, 0.158, 0.229, 0.770, 0.623),
+    "x26b_q2": ("26b", 15, 0.231, 0.271, 0.851, 0.423),
+    "x26b_q3": ("26b", 25, 0.158, 0.271, 0.782, 0.446),
     "x24b_saw": ("24b", 23, 0.150, 0.300, 0.920, 0.445),
 }
 ERASE = {
@@ -117,7 +133,8 @@ ERASE = {
     "l05_support": [(0.0, 0.78, 0.09, 1.0)],
     "l05_long_mul": [(0.815, 0.13, 1.0, 0.50)],
 }
-EXAMS = {"24b": "2024A2BF2G", "26b": "2026A1BF2G"}  # year, session, tail of the name
+EXAMS = {"24b": "2024A2BF2G", "25a": "2025A2BF1G", "25b": "2025A2BF2G",
+         "26a": "2026A1BF1G", "26b": "2026A1BF2G"}  # year, session, tail of the name
 GRID_PT = 16.35  # the notebook's square, so covered boxes keep their lines
 
 
@@ -144,5 +161,7 @@ if __name__ == "__main__":
                                clip.x0 + clip.width * c, clip.y0 + clip.height * d)
             blank = render(pg, box + (0, 8 * GRID_PT, 0, 8 * GRID_PT))
             im.paste(blank, (round(im.width * a), round(im.height * b)))
+        if "_q" in name:  # typed right up to the edge; the tape needs room
+            im = ImageOps.expand(im, (0, 60, 0, 0), im.getpixel((3, 3)))
         im.save(out / f"{name}.webp", quality=82, method=6)
         print(name, im.size, (out / f"{name}.webp").stat().st_size // 1024, "KB")

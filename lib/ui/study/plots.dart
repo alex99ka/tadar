@@ -466,8 +466,7 @@ class ConvLabView extends StatefulWidget {
 class _ConvLabViewState extends State<ConvLabView> {
   static const _limit = 3;
   late final List<num> _a = [...widget.block.a.v];
-  late int _n =
-      (widget.block.corr ? xcorr : conv)(widget.block.a, widget.block.b).start + 2;
+  late int _n = (widget.block.corr ? xcorr : conv)(widget.block.a, widget.block.b).start + 2;
 
   @override
   Widget build(BuildContext context) {
@@ -531,7 +530,10 @@ class _ConvLabViewState extends State<ConvLabView> {
             ],
           ),
         ),
-        Padding(padding: noteSide, child: PlotKey(pens.plum, corr ? r'(x_1\bar{*}x_2)[n]' : r'(x_1*x_2)[n]')),
+        Padding(
+          padding: noteSide,
+          child: PlotKey(pens.plum, corr ? r'(x_1\bar{*}x_2)[n]' : r'(x_1*x_2)[n]'),
+        ),
         Directionality(
           textDirection: TextDirection.ltr,
           child: StemPlot.fit(

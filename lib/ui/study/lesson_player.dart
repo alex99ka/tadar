@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../study/ask_claude.dart';
 import '../../study/content/course.dart';
 import '../../study/model.dart';
 import '../../study/progress.dart';
@@ -63,14 +64,6 @@ class _LessonPlayerState extends State<LessonPlayer> {
     super.dispose();
   }
 
-  void _go(int to) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _pages.jumpToPage(to);
-    } else {
-      _pages.animateToPage(to, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
-    }
-  }
-
   void _pick(Question q, int option) {
     if (_picked.containsKey(q.id)) return;
     setState(() => _picked[q.id] = option);
@@ -94,14 +87,21 @@ class _LessonPlayerState extends State<LessonPlayer> {
   void _ask() {
     final step = _steps[_at];
     final question = step is Question ? step : null;
+    final card = step is LessonCard ? step : null;
     askClaude(
       context,
-      // A question from elsewhere brings its own lesson's context.
-      lesson: question == null ? widget.lesson! : lessonOf(question),
-      card: step is LessonCard ? step : null,
-      question: question,
-      order: question == null ? null : _order[question.id],
-      picked: question == null ? null : _picked[question.id],
+      what: question != null ? 'השאלה המלאה, מה שענית והפתרון' : 'הכרטיס המלא',
+      words: (doubt, pictures) => askClaudeText(
+        // A question from elsewhere brings its own lesson's context.
+        lesson: question == null ? widget.lesson! : lessonOf(question),
+        card: card,
+        question: question,
+        order: _order[question?.id],
+        picked: _picked[question?.id],
+        doubt: doubt,
+        pictures: pictures,
+      ),
+      shots: (question?.given ?? card?.blocks ?? const <Block>[]).whereType<Shot>(),
       screen: _screen,
     );
   }
@@ -112,99 +112,33 @@ class _LessonPlayerState extends State<LessonPlayer> {
     final step = _steps[_at];
     final last = _at == _steps.length - 1;
     final open = step is Question && !_picked.containsKey(step.id);
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'סגירה',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                  Semantics(
-                    label: 'עמוד ${_at + 1} מתוך ${_steps.length}',
-                    excludeSemantics: true,
-                    child: Text(
-                      'עמוד ${_at + 1} מתוך ${_steps.length}',
-                      style: TextStyle(fontSize: 15, color: pens.muted),
-                    ),
-                  ),
-                  const Spacer(),
-                  if (widget.lesson != null || step is Question)
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        foregroundColor: pens.plum,
-                        minimumSize: const Size(48, 48),
-                      ),
-                      onPressed: _ask,
-                      icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                      label: const Text('שאל את Claude', style: TextStyle(fontSize: 15)),
-                    )
-                  else
-                    const SizedBox(height: 48),
-                ],
+    return OpenBook(
+      pages: _pages,
+      at: _at,
+      count: _steps.length,
+      onPage: (i) => setState(() => _at = i),
+      page: (i) => _page(_steps[i]),
+      screen: _screen,
+      action: widget.lesson != null || step is Question ? AskButton(_ask) : null,
+      button: open
+          ? TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: pens.muted,
+                minimumSize: const Size(0, 52),
+              ),
+              onPressed: () => _pages.turn(context, _at + 1),
+              child: const Text('דילוג על השאלה', style: TextStyle(fontSize: 16)),
+            )
+          : FilledButton(
+              onPressed: last ? _finish : () => _pages.turn(context, _at + 1),
+              child: Text(
+                last
+                    ? (widget.lesson == null ? 'סיום' : 'סיום השיעור')
+                    : step == #cover
+                    ? 'התחלה'
+                    : 'המשך',
               ),
             ),
-            // The page's top rule, inked over as far as you have read.
-            Stack(
-              children: [
-                Container(height: 3, color: pens.grid),
-                AnimatedFractionallySizedBox(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-                  alignment: AlignmentDirectional.centerStart,
-                  widthFactor: (_at + 1) / _steps.length,
-                  child: Container(height: 3, color: pens.plum),
-                ),
-              ],
-            ),
-            Expanded(
-              child: RepaintBoundary(
-                key: _screen,
-                child: ColoredBox(
-                  color: pens.paper,
-                  child: PageView.builder(
-                    controller: _pages,
-                    itemCount: _steps.length,
-                    onPageChanged: (i) => setState(() => _at = i),
-                    itemBuilder: (context, i) => _page(_steps[i]),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-              child: SizedBox(
-                width: double.infinity,
-                child: open
-                    ? TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: pens.muted,
-                          minimumSize: const Size(0, 52),
-                        ),
-                        onPressed: () => _go(_at + 1),
-                        child: const Text('דילוג על השאלה', style: TextStyle(fontSize: 16)),
-                      )
-                    : FilledButton(
-                        onPressed: last ? _finish : () => _go(_at + 1),
-                        child: Text(
-                          last
-                              ? (widget.lesson == null ? 'סיום' : 'סיום השיעור')
-                              : step == #cover
-                              ? 'התחלה'
-                              : 'המשך',
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 

@@ -7,6 +7,7 @@ import '../study/progress.dart';
 import '../study/review.dart';
 import 'settings_page.dart';
 import 'study/course_map.dart';
+import 'study/exam_player.dart';
 import 'study/lesson_player.dart';
 import 'study/notebook.dart';
 import 'study/term_sheet.dart';
@@ -305,7 +306,7 @@ class _ChapterRowsState extends State<_ChapterRows> {
               c.letter,
               style: noteText(pens, size: 18, color: pens.plum, weight: FontWeight.w700),
             ),
-            child: _Leader(
+            child: Leader(
               Text(c.title, style: noteText(pens, size: 18, weight: FontWeight.w500)),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -326,7 +327,7 @@ class _ChapterRowsState extends State<_ChapterRows> {
               onTap: l.ready ? () => widget.onOpen(l) : null,
               vertical: square / 4,
               mark: Text('${l.n}', style: noteText(pens, size: 15, color: pens.muted)),
-              child: _Leader(
+              child: Leader(
                 Text(
                   l.title,
                   style: noteText(pens, size: 16, color: l.ready ? pens.ink : pens.muted),
@@ -344,7 +345,7 @@ class _ChapterRowsState extends State<_ChapterRows> {
             onTap: Progress.instance.finished(c) ? () => _openQuiz(context, c) : null,
             vertical: square / 4,
             mark: const SizedBox(),
-            child: _Leader(
+            child: Leader(
               Text(
                 'בוחן הפרק',
                 style: noteText(
@@ -370,50 +371,6 @@ class _ChapterRowsState extends State<_ChapterRows> {
       ],
     );
   }
-}
-
-/// Name, dots, value: a line of a table of contents.
-class _Leader extends StatelessWidget {
-  const _Leader(this.name, this.end);
-  final Widget name, end;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => Row(
-      children: [
-        // Its own width, so the dots reach all the way across.
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: box.maxWidth - 110),
-          child: name,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: SizedBox(
-            height: square,
-            child: CustomPaint(painter: _Dots(Pens.of(context).muted)),
-          ),
-        ),
-        const SizedBox(width: 8),
-        end,
-      ],
-    ),
-  );
-}
-
-class _Dots extends CustomPainter {
-  const _Dots(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = color.withValues(alpha: 0.6);
-    for (var x = size.width - 2; x > 0; x -= 7) {
-      canvas.drawCircle(Offset(x, size.height * 0.7), 1.1, p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Dots old) => old.color != color;
 }
 
 /// Questions from what was learned, coming back in growing gaps.
@@ -518,7 +475,13 @@ class _ExamsPage extends StatelessWidget {
     final pens = Pens.of(context);
     return NotePage(
       children: [
-        const _Heading('מה באמת נשאל'),
+        const _Heading('לפתור מבחן שלם'),
+        const ExamList(),
+        const SizedBox(height: square),
+        Padding(
+          padding: noteSide,
+          child: Text('מה באמת נשאל', style: noteTitle(pens)),
+        ),
         Padding(
           padding: noteSide,
           child: Text(
@@ -584,13 +547,6 @@ class _ExamsPage extends StatelessWidget {
             'לא נשאלו עד עכשיו: מתאם, אנרגיה, מכ״ם, קול, קיטום, Hamming, עלות FFT ו-Python. '
             'השיעורים עליהם קצרים ומסומנים "רקע".',
             style: noteText(pens),
-          ),
-        ),
-        Padding(
-          padding: noteSide,
-          child: Text(
-            'חמשת המבחנים עצמם, עם שעון ופתרונות מלאים, נפתחים בגרסה הבאה.',
-            style: noteText(pens, size: 16, color: pens.muted),
           ),
         ),
       ],

@@ -140,6 +140,17 @@ ThemeData appTheme(Brightness brightness) {
         borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
       ),
     ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.paper,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: TextStyle(
+        fontFamily: 'Rubik',
+        fontSize: 20,
+        fontWeight: FontWeight.w500,
+        color: p.ink,
+      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(6))),
+    ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
   );
 }

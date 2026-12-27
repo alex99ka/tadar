@@ -23,6 +23,17 @@ class Progress extends ChangeNotifier {
   final quizzes = <String, (int, int)>{};
   DateTime exam = DateTime(2027, 2, 14);
 
+  /// The past paper being sat now, and since when. The clock runs whether or
+  /// not the app does.
+  (String, DateTime)? sitting;
+  static const sittingTime = Duration(hours: 3);
+
+  /// Part of a paper → the share of its points it got: 0, a half or 1.
+  final marks = <String, double>{};
+
+  /// Paper → how many minutes it took.
+  final took = <String, int>{};
+
   /// The daily reminder, in minutes after midnight. Null is off.
   int? remindAt = 19 * 60;
 
@@ -54,6 +65,13 @@ class Progress extends ChangeNotifier {
       quizzes[key as String] = (right, of);
     }
     if (j.containsKey('remindAt')) remindAt = j['remindAt'] as int?;
+    for (final MapEntry(:key, :value) in ((j['marks'] as Map?) ?? {}).entries) {
+      marks[key as String] = (value as num).toDouble();
+    }
+    took.addAll(((j['took'] as Map?) ?? {}).cast<String, int>());
+    if (j['sitting'] case [final String paper, final String start]) {
+      sitting = (paper, DateTime.parse(start));
+    }
   }
 
   Map<String, Object?> toJson() => {
@@ -64,6 +82,9 @@ class Progress extends ChangeNotifier {
       for (final MapEntry(:key, value: (right, of)) in quizzes.entries) key: [right, of],
     },
     'remindAt': remindAt,
+    'marks': marks,
+    'took': took,
+    if (sitting case (final paper, final start)) 'sitting': [paper, start.toIso8601String()],
   };
 
   /// The date may have changed since the screens were drawn.
@@ -99,6 +120,43 @@ class Progress extends ChangeNotifier {
   Future<void> finishQuiz(Chapter c, int right, int of) {
     quizzes[c.letter] = (right, of);
     return _save();
+  }
+
+  /// Starts the clock on a clean paper.
+  Future<void> sit(Paper p, {DateTime? now}) {
+    marks.removeWhere((key, _) => key.startsWith('${p.id}.'));
+    took.remove(p.id);
+    sitting = (p.id, now ?? DateTime.now());
+    return _save();
+  }
+
+  Future<void> handIn({DateTime? now}) {
+    final (paper, start) = sitting!;
+    final spent = (now ?? DateTime.now()).difference(start);
+    took[paper] = min(spent.inMinutes, sittingTime.inMinutes);
+    sitting = null;
+    return _save();
+  }
+
+  /// What is left on the clock, never below zero.
+  Duration timeLeft([DateTime? now]) {
+    final left = sitting!.$2.add(sittingTime).difference(now ?? DateTime.now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  Future<void> mark(String part, double share) {
+    marks[part] = share;
+    return _save();
+  }
+
+  /// The grade so far, at most 100 as on the real cover, and the parts not
+  /// marked yet. Null when none is.
+  (double, int)? grade(Paper p) {
+    final worth = p.worth;
+    final marked = worth.keys.where(marks.containsKey);
+    if (marked.isEmpty) return null;
+    final sum = marked.fold(0.0, (s, k) => s + worth[k]! * marks[k]!);
+    return (min(100, sum), worth.length - marked.length);
   }
 
   Future<void> setExam(DateTime day, {DateTime? now}) {

@@ -12,9 +12,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tadar/study/content/course.dart';
+import 'package:tadar/study/content/papers.dart';
 import 'package:tadar/study/content/terms.dart';
 import 'package:tadar/study/progress.dart';
 import 'package:tadar/ui/home_screen.dart';
+import 'package:tadar/ui/study/exam_player.dart';
 import 'package:tadar/ui/study/lesson_player.dart';
 import 'package:tadar/ui/study/term_sheet.dart';
 import 'package:tadar/ui/theme.dart';
@@ -73,6 +75,7 @@ Future<void> show(
 
 Future<void> snap(WidgetTester t, String name) async {
   debugDisableShadows = false; // the test default paints them as solid blocks
+  await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
   for (final r in t.allRenderObjects) {
     r.markNeedsPaint();
   }
@@ -179,6 +182,77 @@ void shots(Brightness b) {
       await t.pumpAndSettle();
       await snap(t, '${b.name}_peek');
     });
+
+    testWidgets('a past paper, start to grade (${b.name})', (t) async {
+      final p = Progress.instance;
+      final paper = papers.first;
+      const size = Size(360, 1150);
+      await show(t, ExamPlayer(paper, key: UniqueKey()), b, size: size);
+      await snap(t, '${b.name}_x_cover');
+      await t.tap(find.text('להתחיל, 3 שעות'));
+      await t.pumpAndSettle();
+      expect(find.text('נשארו 3:00'), findsOneWidget);
+      expect(find.text('שאל את Claude'), findsNothing);
+      expect(find.text('לפתרון המלא'), findsNothing);
+      await snap(t, '${b.name}_x_sitting');
+      await t.tap(find.text('השאלה הבאה'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('השאלה הבאה'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('הגשה ובדיקה'));
+      await t.pumpAndSettle();
+      await snap(t, '${b.name}_x_sure');
+      await t.tap(find.text('הגשה'));
+      await t.pumpAndSettle();
+      expect(p.sitting, isNull);
+      await snap(t, '${b.name}_x_unmarked');
+      // Straight to a part from the table, and a mark for it.
+      await t.tap(find.text('ד').first);
+      await t.pumpAndSettle();
+      await t.tap(find.text('לפתרון המלא'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.textContaining('בערך חצי'));
+      await t.tap(find.textContaining('בערך חצי'));
+      await t.pumpAndSettle();
+      expect(p.marks, {'24b.1ד': 0.5});
+      await snap(t, '${b.name}_x_marked');
+      await t.tap(find.text('שאל את Claude'));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+      await t.pumpAndSettle();
+      expect(find.textContaining('השאלה המלאה מהמבחן'), findsOneWidget);
+      await t.tapAt(const Offset(20, 20));
+      await t.pumpAndSettle();
+      for (final key in paper.worth.keys) {
+        await p.mark(key, key.endsWith('ג') ? 0 : 1);
+      }
+      await show(t, ExamPlayer(paper, key: UniqueKey()), b, size: size);
+      await snap(t, '${b.name}_x_graded');
+      await show(t, HomeScreen(key: UniqueKey(), tab: 2), b);
+      await snap(t, '${b.name}_x_list');
+      p.marks.clear();
+      p.took.clear();
+    });
+
+    for (final paper in papers) {
+      testWidgets('paper ${paper.id} (${b.name})', (t) async {
+        final pages = 1 + paper.problems.length + paper.worth.length;
+        for (var i = 1; i < pages; i++) {
+          await show(
+            t,
+            ExamPlayer(paper, key: ValueKey(i), start: i),
+            b,
+            size: const Size(360, 1900),
+          );
+          final open = find.text('לפתרון המלא');
+          if (open.evaluate().isNotEmpty) {
+            await t.tap(open);
+            await t.pumpAndSettle();
+          }
+          expect(t.takeException(), isNull, reason: '${paper.id}, page $i');
+          await snap(t, '${b.name}_x${paper.id}_${'$i'.padLeft(2, '0')}');
+        }
+      });
+    }
 
     // LESSONS=28,29 renders only those.
     final only = Platform.environment['LESSONS']?.split(',');

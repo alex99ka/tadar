@@ -58,6 +58,55 @@ String _range(Ruler a) =>
 String _knobs(List<Knob> knobs) =>
     'אפשר להזיז את ${knobs.map((k) => '\$${k.name}\$ (בהתחלה \$${k.pi ? piTex(k.at) : short(k.at)}\$)').join(', ')}.';
 
+const _hello =
+    'אני לומד למבחן בקורס "מבוא לעיבוד אותות סיפרתי" (DSP), ומשהו לא ברור לי. '
+    'הסבר לי בעברית, שלב אחרי שלב, בסימונים של הקורס שמופיעים כאן. '
+    'אם יש טעות בחומר עצמו, תגיד.';
+
+String _pictures(int n) => n == 1
+    ? '## תמונה\nמצורף צילום המסך שלי.'
+    : '## תמונות\nמצורפות $n תמונות: המסך שלי וצילומים מהמחברת או מהשאלון.';
+
+String _concepts(String body) =>
+    '### מושגים שמופיעים כאן\n${termsIn(body).map((t) => '- ${t.name}: ${t.short}').join('\n')}';
+
+/// A question from a past paper, whole, with the solution of one [part] or of
+/// all of them.
+String askAboutExam({
+  required Paper paper,
+  required Problem problem,
+  Part? part,
+  String doubt = '',
+  int pictures = 0,
+}) {
+  final parts = part == null ? problem.parts : [part];
+  final question = [
+    ...problem.given.map(plain),
+    if (problem.fix case final fix?) 'תיקון לשאלון: $fix',
+    for (final p in problem.parts) '(${p.letter}) (${p.points} נק׳) ${p.ask}',
+  ].join('\n');
+  final solution = [
+    for (final p in parts) '### סעיף ${p.letter}\n${p.solution.map(plain).join('\n')}',
+  ].join('\n\n');
+  final from = problem.lessons.map(lessonAt);
+  return [
+    _hello,
+    '## מה לא הבנתי\n${doubt.trim().isEmpty ? 'את הדרך לפתרון${part == null ? '' : ' של סעיף ${part.letter}'}. הסבר מאיפה מתחילים ולמה כל צעד נכון.' : doubt.trim()}',
+    [
+      '## ההקשר',
+      'שאלה ${problem.n} ממבחן ${paper.title}, ${problem.points} נקודות מתוך 100. שלוש שעות, שלוש שאלות. מותרים מחשבון ודף נוסחאות, וחייבים לנמק.',
+      'השיעורים שמלמדים את זה: ${from.map((l) => l.title).join('; ')}.',
+      if (from.any((l) => l.formulas.isNotEmpty))
+        'נוסחאות:\n${from.expand((l) => l.formulas).toSet().map((f) => '- \$$f\$').join('\n')}',
+    ].join('\n'),
+    '### סימונים בקורס\n${_notation.trim()}',
+    if (termsIn('$question\n$solution').isNotEmpty) _concepts('$question\n$solution'),
+    '## השאלה המלאה\n$question',
+    '## הפתרון שקיבלתי\n$solution',
+    if (pictures > 0) _pictures(pictures),
+  ].join('\n\n');
+}
+
 /// Everything needed to answer without having seen the app: the course and
 /// its notation, the lesson and what it covered so far, the whole question
 /// with what was picked and the solution, or the card on screen.
@@ -80,9 +129,7 @@ String askClaudeText({
   final chapter = chapterOf(lesson);
 
   return [
-    'אני לומד למבחן בקורס "מבוא לעיבוד אותות סיפרתי" (DSP), ומשהו לא ברור לי. '
-        'הסבר לי בעברית, שלב אחרי שלב, בסימונים של הקורס שמופיעים כאן. '
-        'אם יש טעות בחומר עצמו, תגיד.',
+    _hello,
     '## מה לא הבנתי\n${doubt.trim().isEmpty ? (question == null ? 'את הכרטיס הזה. הסבר אותו אחרת, עם דוגמה.' : 'את הדרך לתשובה. הסבר למה היא נכונה ולמה האחרות לא.') : doubt.trim()}',
     [
       '## ההקשר',
@@ -95,8 +142,7 @@ String askClaudeText({
         'נוסחאות השיעור:\n${lesson.formulas.map((f) => '- \$$f\$').join('\n')}',
     ].join('\n'),
     '### סימונים בקורס\n${_notation.trim()}',
-    if (termsIn(body).isNotEmpty)
-      '### מושגים שמופיעים כאן\n${termsIn(body).map((t) => '- ${t.name}: ${t.short}').join('\n')}',
+    if (termsIn(body).isNotEmpty) _concepts(body),
     if (question != null)
       [
         '## השאלה המלאה',
@@ -113,9 +159,6 @@ String askClaudeText({
       ].join('\n')
     else if (card != null)
       '## הכרטיס שעל המסך\n**${card.title}**\n${card.blocks.map(plain).join('\n')}',
-    if (pictures > 0)
-      pictures == 1
-          ? '## תמונה\nמצורף צילום המסך שלי.'
-          : '## תמונות\nמצורפות $pictures תמונות: המסך שלי וצילומים מהמחברת.',
+    if (pictures > 0) _pictures(pictures),
   ].join('\n\n');
 }

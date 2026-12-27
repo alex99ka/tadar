@@ -8,28 +8,37 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/errors.dart';
-import '../../study/ask_claude.dart';
 import '../../study/model.dart';
 import '../theme.dart';
+
+class AskButton extends StatelessWidget {
+  const AskButton(this.onPressed, {super.key});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    style: TextButton.styleFrom(
+      foregroundColor: Pens.of(context).plum,
+      minimumSize: const Size(48, 48),
+    ),
+    onPressed: onPressed,
+    icon: const Icon(Icons.chat_bubble_outline, size: 20),
+    label: const Text('שאל את Claude', style: TextStyle(fontSize: 15)),
+  );
+}
 
 /// Sends the question, its context and its pictures to the Claude app through
 /// the phone's share sheet. No API and no key: the user picks Claude there.
 Future<void> askClaude(
   BuildContext context, {
-  required Lesson lesson,
-  LessonCard? card,
-  Question? question,
-  List<int>? order,
-  int? picked,
+  required String what,
+  required String Function(String doubt, int pictures) words,
+  required Iterable<Shot> shots,
   required GlobalKey screen,
 }) async {
   final pens = Pens.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final phone = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  final shots = [
-    for (final b in question?.given ?? card?.blocks ?? const <Block>[])
-      if (b is Shot) b,
-  ];
   final files = <XFile>[];
   try {
     final box = screen.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -48,15 +57,7 @@ Future<void> askClaude(
   if (!context.mounted) return;
 
   final doubt = TextEditingController();
-  String text() => askClaudeText(
-    lesson: lesson,
-    card: card,
-    question: question,
-    order: order,
-    picked: picked,
-    doubt: doubt.text,
-    pictures: phone ? files.length : 0,
-  );
+  String text() => words(doubt.text, phone ? files.length : 0);
 
   await showModalBottomSheet<void>(
     context: context,
@@ -74,7 +75,7 @@ Future<void> askClaude(
             ),
             const SizedBox(height: 8),
             Text(
-              '${question != null ? 'השאלה המלאה, מה שענית והפתרון' : 'הכרטיס המלא'}, '
+              '$what, '
               'יחד עם ההקשר מהשיעור, הסימונים של הקורס'
               '${phone && files.isNotEmpty
                   ? files.length == 1

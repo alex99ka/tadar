@@ -89,10 +89,10 @@ String _mixSay(List<double> k) => switch (k[0]) {
   _ => 'הגבוהים עוברים יותר מהנמוכים: ${k[0] == -0.5 ? '' : 'כיוון של '}High-Pass.',
 };
 
-double _plusAmp(double f, List<double> _) => _c(_plus, f);
-double _plusArg(double f, List<double> _) => _arg(_plus, f);
-double _minusAmp(double f, List<double> _) => _c(_minus, f);
-double _minusArg(double f, List<double> _) => _arg(_minus, f);
+double plusAmp(double f, List<double> _) => _c(_plus, f);
+double plusArg(double f, List<double> _) => _arg(_plus, f);
+double minusAmp(double f, List<double> _) => _c(_minus, f);
+double minusArg(double f, List<double> _) => _arg(_minus, f);
 double _comb(double f, List<double> k) => cos(pi * f * k[0]).abs();
 String _combSay(List<double> k) {
   final d = k[0].round(), zeros = (d + 1) ~/ 2;
@@ -106,8 +106,22 @@ String _movingSay(List<double> k) =>
 double _power(double f, List<double> k) => pow(cos(pi * f), k[0]) * 1.0;
 String _powerSay(List<double> k) =>
     'ב-\$f=\\frac14\$ נשאר \$${_tex(pow(cos(pi / 4), k[0]))}\$ מהגובה.';
-double _omegaAmp(double w, List<double> _) => 1 + cos(w * pi);
-double _omegaArg(double w, List<double> _) => w <= -1 || w >= 1 ? double.nan : -w * pi;
+double omegaAmp(double w, List<double> _) => 1 + cos(w * pi);
+double omegaArg(double w, List<double> _) => w <= -1 || w >= 1 ? double.nan : -w * pi;
+
+const plusPhase = Trace(
+  r'\theta(f)',
+  Role.system,
+  plusArg,
+  holes: [(1 / 4, -pi / 2), (1 / 4, pi / 2)],
+);
+const minusPhase = Trace(
+  r'\theta(f)',
+  Role.system,
+  minusArg,
+  holes: [(0, pi / 2), (1 / 2, -pi / 2)],
+);
+const omegaHoles = [(-1.0, pi), (1.0, -pi)];
 
 const lowPassGraph = Graph([Trace(r'\text{Low-Pass}', Role.system, _lowPass)], x: _f, y: _low);
 
@@ -869,7 +883,7 @@ const ch10 = Chapter('י', 'תגובת תדר', [
             r'c(f)=|\cos(2\pi f)|',
           ),
         ]),
-        Graph([Trace('c(f)', Role.system, _plusAmp)], x: _f, y: _unit),
+        Graph([Trace('c(f)', Role.system, plusAmp)], x: _f, y: _unit),
       ]),
       LessonCard('פלוס: הפאזה', [
         Steps([
@@ -883,7 +897,7 @@ const ch10 = Chapter('י', 'תגובת תדר', [
           ),
           Step(r'ב-$f=\frac14$ עצמו $H=0$, ול-0 אין זווית. מסמנים שם שני עיגולים ריקים.'),
         ]),
-        Graph([Trace(r'\theta(f)', Role.system, _plusArg)], x: _f, y: _half),
+        Graph([plusPhase], x: _f, y: _half),
         P(r'הקפיצה היא של $\pi$, מ-$-\frac\pi2$ ל-$\frac\pi2$, בדיוק במקום שבו הגובה נוגע ב-0.'),
       ]),
       LessonCard('פלוס: סוג המסנן', [
@@ -908,8 +922,8 @@ const ch10 = Chapter('י', 'תגובת תדר', [
             r'c(f)=\sin(2\pi f)\qquad\theta(f)=\tfrac\pi2-2\pi f',
           ),
         ]),
-        Graph([Trace('c(f)', Role.system, _minusAmp)], x: _f, y: _unit),
-        Graph([Trace(r'\theta(f)', Role.system, _minusArg)], x: _f, y: _half),
+        Graph([Trace('c(f)', Role.system, minusAmp)], x: _f, y: _unit),
+        Graph([minusPhase], x: _f, y: _half),
         P(
           r'$c(0)=0$, $c\big(\frac14\big)=1$, $c\big(\frac12\big)=0$. רק האמצע עובר: **Band-Pass**. בקצוות הגובה 0, ולכן אין שם פאזה.',
         ),
@@ -1081,12 +1095,12 @@ const ch10 = Chapter('י', 'תגובת תדר', [
           ),
         ]),
         Graph(
-          [Trace(r'c(\omega)', Role.system, _omegaAmp)],
+          [Trace(r'c(\omega)', Role.system, omegaAmp)],
           x: Ruler(-1, 1, step: 0.5, name: 'ω/π'),
           y: Ruler(0, 2),
         ),
         Graph(
-          [Trace(r'\theta(\omega)', Role.system, _omegaArg)],
+          [Trace(r'\theta(\omega)', Role.system, omegaArg, holes: omegaHoles)],
           x: Ruler(-1, 1, step: 0.5, name: 'ω/π'),
           y: _whole,
         ),

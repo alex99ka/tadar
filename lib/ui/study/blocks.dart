@@ -15,9 +15,12 @@ import 'rich.dart';
 /// One piece of a card. Drawings and scraps use the whole page, text keeps to
 /// its side of the margin. Each piece starts on a line of the paper.
 class BlockView extends StatelessWidget {
-  const BlockView(this.block, {super.key, this.skip});
+  const BlockView(this.block, {super.key, this.skip, this.open = false});
   final Block block;
   final Term? skip;
+
+  /// Steps all at once, under a heading of the page's own.
+  final bool open;
 
   @override
   Widget build(BuildContext context) {
@@ -43,9 +46,9 @@ class BlockView extends StatelessWidget {
         Dft b => DftView(b),
         Diagram b => DiagramView(b),
         Shot b => ShotView(b),
-        LongMul b => LongMulView(b),
+        LongMul b => LongMulView(b, shown: open ? b.b.v.length : 0),
         ConvLab b => ConvLabView(b),
-        Steps b => StepsView(b),
+        Steps b => StepsView(b, open: open),
         Graph b => GraphView(b),
         Plane b => PlaneView(b),
         Grid b => GridBlockView(b),
@@ -300,7 +303,12 @@ class CodeView extends StatelessWidget {
         _words,
         onMatch: (m) {
           final color = m[1] == null ? pens.plum : pens.muted;
-          spans.add(TextSpan(text: m[0], style: TextStyle(color: color)));
+          spans.add(
+            TextSpan(
+              text: m[0],
+              style: TextStyle(color: color),
+            ),
+          );
           return '';
         },
         onNonMatch: (s) {
@@ -320,8 +328,11 @@ class CodeView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final line in text.split('\n'))
-              Text.rich(TextSpan(children: code ? marked(line) : null, text: code ? null : line),
-                  softWrap: false, style: code ? style : style.copyWith(color: pens.plum)),
+              Text.rich(
+                TextSpan(children: code ? marked(line) : null, text: code ? null : line),
+                softWrap: false,
+                style: code ? style : style.copyWith(color: pens.plum),
+              ),
           ],
         ),
       ),
@@ -352,15 +363,16 @@ class CodeView extends StatelessWidget {
 }
 
 class StepsView extends StatefulWidget {
-  const StepsView(this.block, {super.key});
+  const StepsView(this.block, {super.key, this.open = false});
   final Steps block;
+  final bool open;
 
   @override
   State<StepsView> createState() => _StepsViewState();
 }
 
 class _StepsViewState extends State<StepsView> {
-  int _shown = 0;
+  late int _shown = widget.open ? widget.block.steps.length : 0;
 
   @override
   Widget build(BuildContext context) {
@@ -369,10 +381,11 @@ class _StepsViewState extends State<StepsView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: noteSide,
-          child: Snap(child: MarkLabel(Mark.solution)),
-        ),
+        if (!widget.open)
+          const Padding(
+            padding: noteSide,
+            child: Snap(child: MarkLabel(Mark.solution)),
+          ),
         for (final (i, s) in steps.take(_shown).indexed)
           MarginRow(
             mark: Text(

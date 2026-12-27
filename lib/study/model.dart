@@ -195,7 +195,14 @@ class Knob {
 }
 
 class Trace {
-  const Trace(this.name, this.role, this.at, {this.every, this.faint = false});
+  const Trace(
+    this.name,
+    this.role,
+    this.at, {
+    this.every,
+    this.faint = false,
+    this.holes = const [],
+  });
 
   /// TeX.
   final String name;
@@ -209,6 +216,9 @@ class Trace {
 
   /// Stays behind the others, for comparison.
   final bool faint;
+
+  /// Open circles: where the line comes to and has no value.
+  final List<(double, double)> holes;
 }
 
 double everyOne(List<double> k) => 1;
@@ -308,6 +318,56 @@ class LessonCard {
   final String title;
   final Mark mark;
   final List<Block> blocks;
+}
+
+/// One lettered part of an exam question, with a full answer.
+class Part {
+  const Part(this.letter, this.points, this.ask, this.solution);
+  final String letter;
+  final int points;
+  final String ask;
+
+  /// At most one [Steps] in it: the heading over them says "פתרון" once.
+  final List<Block> solution;
+}
+
+/// A question from a past paper: the scan, the same words typed, the parts.
+class Problem {
+  const Problem(
+    this.n, {
+    required this.scans,
+    required this.given,
+    this.fix,
+    required this.parts,
+    required this.lessons,
+  });
+  final int n;
+  final List<Shot> scans;
+  final List<Block> given;
+
+  /// What is misprinted, said up front, the way it is announced in the room.
+  final String? fix;
+  final List<Part> parts;
+  final List<int> lessons;
+
+  int get points => parts.fold(0, (s, p) => s + p.points);
+}
+
+class Paper {
+  const Paper(this.id, this.title, this.problems);
+
+  /// Never renamed: progress is stored under it.
+  final String id;
+  final String title;
+  final List<Problem> problems;
+
+  String key(Problem q, Part p) => '$id.${q.n}${p.letter}';
+
+  /// Every part's key and points.
+  Map<String, int> get worth => {
+    for (final q in problems)
+      for (final p in q.parts) key(q, p): p.points,
+  };
 }
 
 class Question {

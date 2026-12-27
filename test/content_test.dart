@@ -105,6 +105,13 @@ void main() {
     return (cards + questions + warmup) / 60;
   }
 
+  test('no Hebrew inside a formula: its fonts have no such letters', () {
+    final hebrew = RegExp(r'\\text\{[^}]*[א-ת]');
+    for (final f in Directory('lib/study').listSync(recursive: true).whereType<File>()) {
+      expect(hebrew.firstMatch(f.readAsStringSync())?[0], isNull, reason: f.path);
+    }
+  });
+
   test('a lesson takes about ten minutes', () {
     final off = {
       for (final l in lessons.where((l) => l.ready))

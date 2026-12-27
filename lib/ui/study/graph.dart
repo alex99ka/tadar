@@ -247,6 +247,18 @@ class _GraphPainter extends CustomPainter {
           ..strokeWidth = t.faint ? 2 : 2.6
           ..strokeJoin = StrokeJoin.round,
       );
+      for (final (x, y) in t.holes) {
+        canvas
+          ..drawCircle(Offset(px(x), py(y)), 4.5, Paint()..color = pens.paper)
+          ..drawCircle(
+            Offset(px(x), py(y)),
+            4.5,
+            Paint()
+              ..color = _ink(pens, t)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2,
+          );
+      }
     }
     for (final t in g.traces.where((t) => t.every != null)) {
       final gap = t.every!(k);

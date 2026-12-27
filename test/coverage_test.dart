@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tadar/study/content/course.dart';
+import 'package:tadar/study/content/papers.dart';
+import 'package:tadar/study/model.dart';
 
 /// Pages per lecture. Lecture 8 has a third page, and it is blank.
 const pages = [1, 3, 2, 4, 4, 3, 2, 2, 3, 3, 3, 3, 3, 2, 3, 2, 2, 4, 3, 4, 3, 3, 4];
@@ -35,6 +37,37 @@ void main() {
       for (final e in exams)
         for (var q = 1; q <= 3; q++) 'ב$e.$q',
     ]);
+  });
+
+  test('every past question is there whole, with its lessons from the table', () {
+    final lessonsOf = {for (final (source, to) in rows) source: to};
+    // What each part is worth, read off the scans.
+    const points = {
+      'ב24ב.1': [9, 9, 8, 9], 'ב24ב.2': [7, 7, 7, 7, 7], 'ב24ב.3': [25, 10], //
+      'ב25א.1': [8, 9, 9, 8], 'ב25א.2': [17, 17], 'ב25א.3': [10, 10, 10, 4], //
+      'ב25ב.1': [10, 24], 'ב25ב.2': [24, 10], 'ב25ב.3': [18, 16], //
+      'ב26א.1': [17, 17], 'ב26א.2': [24, 10], 'ב26א.3': [17, 17], //
+      'ב26ב.1': [10, 8, 8, 8], 'ב26ב.2': [17, 17], 'ב26ב.3': [24, 10],
+    };
+    final seen = <String, List<int>>{};
+    for (final (i, p) in papers.indexed) {
+      expect(p.title, '20${exams[i].substring(0, 2)}, מועד ${exams[i][2]}');
+      for (final q in p.problems) {
+        final label = 'ב${exams[i]}.${q.n}';
+        seen[label] = [for (final a in q.parts) a.points];
+        expect(q.lessons.toSet(), lessonsOf[label], reason: label);
+        expect(q.parts.map((a) => a.letter).join(), 'אבגדה'.substring(0, q.parts.length));
+        for (final s in q.scans) {
+          expect(File('assets/notebook/${s.name}.webp').existsSync(), isTrue, reason: s.name);
+          expect(s.source, contains(p.title.replaceFirst(',', '')));
+        }
+        for (final a in q.parts) {
+          expect(a.solution.whereType<Steps>().length, lessThan(2), reason: label);
+          expect(a.solution, isNotEmpty, reason: label);
+        }
+      }
+    }
+    expect(seen, points);
   });
 
   test('every lesson teaches something from the material, and says from where', () {

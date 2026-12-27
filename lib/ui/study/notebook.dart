@@ -372,14 +372,15 @@ class Taped extends StatelessWidget {
 
 /// The yellow note stuck on the first page.
 class StickyNote extends StatelessWidget {
-  const StickyNote({super.key, required this.child});
+  const StickyNote({super.key, required this.child, this.tilt = -0.045});
   final Widget child;
+  final double tilt;
 
   @override
   Widget build(BuildContext context) {
     final pens = Pens.of(context);
     return Transform.rotate(
-      angle: -0.045,
+      angle: tilt,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: pens.sticky,
@@ -450,6 +451,145 @@ class DividerTabs extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Name, dots, value: a line of a table of contents.
+class Leader extends StatelessWidget {
+  const Leader(this.name, this.end, {super.key});
+  final Widget name, end;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => Row(
+      children: [
+        // Its own width, so the dots reach all the way across.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: box.maxWidth - 110),
+          child: name,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: SizedBox(
+            height: square,
+            child: CustomPaint(painter: _Dots(Pens.of(context).muted)),
+          ),
+        ),
+        const SizedBox(width: 8),
+        end,
+      ],
+    ),
+  );
+}
+
+class _Dots extends CustomPainter {
+  const _Dots(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = color.withValues(alpha: 0.6);
+    for (var x = size.width - 2; x > 0; x -= 7) {
+      canvas.drawCircle(Offset(x, size.height * 0.7), 1.1, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dots old) => old.color != color;
+}
+
+extension Turn on PageController {
+  void turn(BuildContext context, int to) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      jumpToPage(to);
+    } else {
+      animateToPage(to, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+    }
+  }
+}
+
+/// The notebook held open: where you are, a page, and one button under it.
+class OpenBook extends StatelessWidget {
+  const OpenBook({
+    super.key,
+    required this.pages,
+    required this.at,
+    required this.count,
+    required this.onPage,
+    required this.page,
+    required this.screen,
+    this.action,
+    required this.button,
+  });
+  final PageController pages;
+  final int at, count;
+  final ValueChanged<int> onPage;
+  final Widget Function(int i) page;
+
+  /// Around what gets photographed for Claude.
+  final GlobalKey screen;
+  final Widget? action;
+  final Widget button;
+
+  @override
+  Widget build(BuildContext context) {
+    final pens = Pens.of(context);
+    final where = 'עמוד ${at + 1} מתוך $count';
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'סגירה',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                  Text(where, style: TextStyle(fontSize: 15, color: pens.muted)),
+                  const Spacer(),
+                  action ?? const SizedBox(height: 48),
+                ],
+              ),
+            ),
+            // The page's top rule, inked over as far as you have read.
+            Stack(
+              children: [
+                Container(height: 3, color: pens.grid),
+                AnimatedFractionallySizedBox(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: (at + 1) / count,
+                  child: Container(height: 3, color: pens.plum),
+                ),
+              ],
+            ),
+            Expanded(
+              child: RepaintBoundary(
+                key: screen,
+                child: ColoredBox(
+                  color: pens.paper,
+                  child: PageView.builder(
+                    controller: pages,
+                    itemCount: count,
+                    onPageChanged: onPage,
+                    itemBuilder: (context, i) => page(i),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: SizedBox(width: double.infinity, child: button),
+            ),
+          ],
         ),
       ),
     );

@@ -17,7 +17,7 @@ String _powerSay(List<double> k) => k[0] < 1
     ? 'הסכום הוא \$\\frac1{1-${short(k[0])}}=${short(1 / (1 - k[0]))}\$. המערכת יציבה.'
     : 'הערכים לא יורדים, והסכום אינסופי. המערכת לא יציבה.';
 
-double _halves(double n, List<double> _) => n < 0 ? 0 : pow(2, -n) * 1.0;
+double halves(double n, List<double> _) => n < 0 ? 0 : pow(2, -n) * 1.0;
 
 double _stepped(double n, List<double> k) => n < 0 ? 0 : (1 - pow(k[0], n + 1)) / (1 - k[0]);
 String _steppedSay(List<double> k) =>
@@ -42,14 +42,14 @@ String _memorySay(List<double> k) => switch (k[0]) {
 const _missS = Sig([-1, 1, 2]);
 const _h = Sig([1, -1, -1, 0, 2, -1]);
 
-const _exam26 = Diagram(
+const exam26Blocks = Diagram(
   Parallel([
     Chain([Box('S'), Box('S')]),
     Box('T'),
   ]),
   frame: 'R',
 );
-const _exam25 = Diagram(
+const exam25Blocks = Diagram(
   Chain([
     Parallel([
       Chain([Gain(-1), Box('T')]),
@@ -950,7 +950,7 @@ const ch09 = Chapter('ט', 'מערכות', [
     cards: [
       LessonCard('2026 מועד א, שאלה 1', [
         P(r'$S$ ו-$T$ הן מערכות LTI סיבתיות מסוג FIR:'),
-        _exam26,
+        exam26Blocks,
         M(
           r'\Delta_R=\{\underset{\uparrow}{1},-2,-1,3,4\}\qquad\Delta_T=\{\underset{\uparrow}{0},0,2,-1\}',
         ),
@@ -995,7 +995,7 @@ const ch09 = Chapter('ט', 'מערכות', [
         ),
       ], mark: Mark.solution),
       LessonCard('2025 מועד ב, שאלה 1', [
-        _exam25,
+        exam25Blocks,
         M(
           r'\Delta_R=\{2,3,\underset{\uparrow}{-2},-2,1\}\qquad\Delta_T=\{\underset{\uparrow}{1},-1\}',
         ),
@@ -1072,7 +1072,7 @@ const ch09 = Chapter('ט', 'מערכות', [
       Question(
         'ms-equation',
         r'במערכת שבציור ידועות $\Delta_R$ ו-$\Delta_T$. למה שווה $\Delta_S*\Delta_S$?',
-        given: [_exam26],
+        given: [exam26Blocks],
         options: [
           r'$\Delta_R-\Delta_T$',
           r'$\Delta_R+\Delta_T$',
@@ -1169,7 +1169,7 @@ const ch09 = Chapter('ט', 'מערכות', [
       LessonCard('סעיפים ג ו-ד', [
         P(r'מכניסים $\delta$. הקלט נגמר אחרי צעד אחד, ומשם רק מחלקים ב-2:'),
         Graph(
-          [Trace(r'\Delta[n]', Role.system, _halves, every: everyOne)],
+          [Trace(r'\Delta[n]', Role.system, halves, every: everyOne)],
           x: Ruler(-4, 4, name: 'n'),
           y: Ruler(0, 1, step: 0.25, frac: true),
         ),

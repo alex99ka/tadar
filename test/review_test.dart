@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tadar/study/content/course.dart';
+import 'package:tadar/study/content/papers.dart';
 import 'package:tadar/study/progress.dart';
 import 'package:tadar/study/reminder.dart';
 import 'package:tadar/study/review.dart';
@@ -19,7 +20,10 @@ void main() {
       ..recalls.clear()
       ..quizzes.clear()
       ..exam = DateTime(2027, 2, 14)
-      ..remindAt = 19 * 60;
+      ..remindAt = 19 * 60
+      ..sitting = null
+      ..marks.clear()
+      ..took.clear();
   });
 
   test('known: 1, 3, 7, 14 days. Missed: tomorrow, from the start', () {
@@ -110,6 +114,45 @@ void main() {
     });
     expect(p.done, contains(19));
     expect(p.due().map((q) => q.id), unorderedEquals(['conv-length', 'conv-start']));
+  });
+
+  test('a past paper: the clock, the marks, and a clean start again', () async {
+    final paper = papers.first;
+    final start = DateTime(2027, 2, 5, 9);
+    DateTime after(int minutes) => start.add(Duration(minutes: minutes));
+    expect(paper.worth.values.reduce((a, b) => a + b), 105);
+    expect(p.grade(paper), isNull);
+
+    await p.sit(paper, now: start);
+    expect(p.timeLeft(after(70)), const Duration(minutes: 110));
+    expect(p.timeLeft(after(500)), Duration.zero);
+    // The app may close in the middle: the clock goes on from where it was.
+    final saved = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
+    p.sitting = null;
+    p.read(saved);
+    expect(p.sitting, (paper.id, start));
+
+    await p.handIn(now: after(161));
+    expect((p.sitting, p.took[paper.id]), (null, 161));
+    for (final key in paper.worth.keys) {
+      await p.mark(key, 1);
+    }
+    expect(p.grade(paper), (100, 0)); // 105 points, but the cover says 100
+    await p.mark('24b.3א', 0.5);
+    await p.mark('24b.1ג', 0);
+    expect(p.grade(paper), (105 - 12.5 - 8, 0));
+    await p.mark('25a.1א', 1);
+    final again = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
+    p.marks.clear();
+    p.read(again);
+    expect(p.grade(paper), (84.5, 0));
+
+    await p.sit(paper, now: start);
+    expect(p.grade(paper), isNull);
+    expect(p.marks, {'25a.1א': 1.0});
+    // Forgotten for a day: three hours, not twenty four.
+    await p.handIn(now: after(60 * 24));
+    expect(p.took[paper.id], 180);
   });
 
   group('the daily reminder', () {

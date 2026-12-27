@@ -75,7 +75,7 @@ String _crossedSay(List<double> k) => k[0] == 1
     ? 'אותו תדר: המכפלה כולה מעל האפס, והממוצע הוא חצי.'
     : 'תדרים שונים: מה שמעל הציר ומה שמתחתיו מתבטלים, והממוצע הוא 0.';
 
-double _saw(double t, List<double> _) {
+double sawtooth(double t, List<double> _) {
   final s = t % (2 * pi);
   return s < 1e-9 || 2 * pi - s < 1e-9 ? 0 : (pi - s) / 2;
 }
@@ -812,7 +812,7 @@ const ch06 = Chapter('ו', 'טור פורייה', [
         P(r'נתון אות שן מסור, עם $x(t)=\frac{\pi-t}2$ בקטע $(0,2\pi)$, והפיתוח שלו:'),
         M(r'x(t)=\sum_{n=1}^{\infty}\frac{\sin(nt)}n'),
         Graph(
-          [Trace('x(t)', Role.input, _saw)],
+          [Trace('x(t)', Role.input, sawtooth)],
           x: Ruler(-2, 4, pi: true, name: 't'),
           y: Ruler(-0.5, 0.5, step: 0.25, pi: true),
         ),
@@ -1239,7 +1239,7 @@ const ch06 = Chapter('ו', 'טור פורייה', [
       LessonCard('לראות את זה קורה', [
         Graph(
           [
-            Trace('x(t)', Role.input, _saw, faint: true),
+            Trace('x(t)', Role.input, sawtooth, faint: true),
             Trace(r'\sum_{n=1}^{M}\frac{\sin(nt)}n', Role.output, _sawPartial),
           ],
           x: Ruler(-2, 4, pi: true, name: 't'),

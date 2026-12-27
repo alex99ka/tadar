@@ -45,9 +45,9 @@ String _dcSay(List<double> k) =>
     r'\cos(6\pi t)$'
     '. בתדר 0 מופיע ${short(2 * k[0])}, ובתדר 3 מופיע ${short(k[1])}.';
 
-double _exam25Amp(double f, List<double> _) => _amp(_exam25, 16, 24, f);
-double _exam25Arg(double f, List<double> _) => _arg(_exam25, 16, 24, f);
-double _sixteenth(List<double> _) => 1 / 16;
+double exam25Amp(double f, List<double> _) => _amp(_exam25, 16, 24, f);
+double exam25Arg(double f, List<double> _) => _arg(_exam25, 16, 24, f);
+double sixteenth(List<double> _) => 1 / 16;
 double _dcWaveAmp(double f, List<double> _) => _amp(_dcWave, 2, 20, f);
 double _dcWaveArg(double f, List<double> _) => _arg(_dcWave, 2, 20, f);
 double _half(List<double> _) => 0.5;
@@ -89,7 +89,7 @@ double _sinq(double t, List<double> k) {
 String _sinqSay(List<double> k) =>
     'גבעה אחת גבוהה, עד ${short(k[0])}. כל השאר נמוכות, ומתאפסות בכל כפולה של \$\\pi\$.';
 
-double _exam26Amp(double f, List<double> k) => _amp(_exam26, k[0], 100, f);
+double exam26Amp(double f, List<double> k) => _amp(_exam26, k[0], 100, f);
 String _exam26Say(List<double> k) {
   String of(double f) {
     final cycles = f * k[0];
@@ -365,12 +365,12 @@ const ch08 = Chapter('ח', 'תדרים וזליגה', [
           ),
         ]),
         Graph(
-          [Trace(r'|\mathcal F_x(f)|', Role.input, _exam25Amp, every: _sixteenth)],
+          [Trace(r'|\mathcal F_x(f)|', Role.input, exam25Amp, every: sixteenth)],
           x: Ruler(0, 0.75, step: 0.125, name: 'f'),
           y: Ruler(0, 0.5, step: 0.25),
         ),
         Graph(
-          [Trace(r'\mathrm{Arg}\,\mathcal F_x(f)', Role.input, _exam25Arg, every: _sixteenth)],
+          [Trace(r'\mathrm{Arg}\,\mathcal F_x(f)', Role.input, exam25Arg, every: sixteenth)],
           x: Ruler(0, 0.75, step: 0.125, name: 'f'),
           y: _phase,
         ),
@@ -931,7 +931,7 @@ const ch08 = Chapter('ח', 'תדרים וזליגה', [
       LessonCard('לראות את זה זז', [
         P('הספקטרום של האות מהמבחן, מחושב מהדגימות:'),
         Graph(
-          [Trace(r'|\mathcal F_x(f)|', Role.input, _exam26Amp, every: _byPeriods)],
+          [Trace(r'|\mathcal F_x(f)|', Role.input, exam26Amp, every: _byPeriods)],
           x: Ruler(0, 5, step: 0.5, name: 'f'),
           y: Ruler(0, 2, step: 0.25),
           knobs: [Knob('L', 2, 10, 4, step: 0.5)],

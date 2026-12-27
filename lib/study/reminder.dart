@@ -70,6 +70,27 @@ Future<void> syncReminders() async {
         ),
       );
     }
+    // The phone lies locked beside the paper: it has to ring by itself.
+    if (Progress.instance.sitting case (_, final start)) {
+      final end = start.add(Progress.sittingTime);
+      if (end.isAfter(DateTime.now())) {
+        await _plugin.zonedSchedule(
+          id: 1000,
+          title: 'נגמר הזמן',
+          body: 'שלוש שעות עברו. מגישים ועוברים לבדיקה.',
+          scheduledDate: tz.TZDateTime.from(end, tz.UTC),
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'sitting',
+              'סוף הסימולציה',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+          ),
+        );
+      }
+    }
   } catch (e, stack) {
     recordError('P4', e, stack);
   }
@@ -78,9 +99,14 @@ Future<void> syncReminders() async {
 /// Asks the phone for permission to notify. True when it is there.
 Future<bool> allowReminders() async {
   if (!_here) return false;
-  await _start();
-  return await _plugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission() ??
-      false;
+  try {
+    await _start();
+    return await _plugin
+            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+            ?.requestNotificationsPermission() ??
+        false;
+  } catch (e, stack) {
+    recordError('P4', e, stack); // a clock without a bell still runs
+    return false;
+  }
 }
