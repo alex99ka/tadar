@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'content/course.dart';
+import 'content/papers.dart';
 import 'model.dart';
+import 'pace.dart';
 import 'review.dart';
 
 /// What was finished and answered, on this device.
@@ -22,6 +24,9 @@ class Progress extends ChangeNotifier {
   /// Chapter letter → right answers and questions, in its last quiz.
   final quizzes = <String, (int, int)>{};
   DateTime exam = DateTime(2027, 2, 14);
+
+  /// The day the plan is counted from: the first one the app was opened.
+  int? start;
 
   /// The past paper being sat now, and since when. The clock runs whether or
   /// not the app does.
@@ -46,12 +51,17 @@ class Progress extends ChangeNotifier {
     try {
       final raw = (await SharedPreferences.getInstance()).getString(_key);
       if (raw != null) read(jsonDecode(raw) as Map<String, dynamic>);
+      if (start == null) {
+        start = dayOf(DateTime.now());
+        await _save();
+      }
     } catch (_) {} // unreadable: start clean, the next save rewrites it
   }
 
   void read(Map<String, dynamic> j) {
     done.addAll((j['done'] as List).cast<int>());
     exam = DateTime.parse(j['exam'] as String);
+    start = j['start'] as int?;
     // Up to trial 1 only right or wrong was kept: ask those again now.
     final today = dayOf(DateTime.now());
     for (final MapEntry(:key, :value) in ((j['answers'] as Map?) ?? {}).entries) {
@@ -77,6 +87,7 @@ class Progress extends ChangeNotifier {
   Map<String, Object?> toJson() => {
     'done': done.toList(),
     'exam': exam.toIso8601String(),
+    'start': start,
     'recalls': {for (final e in recalls.entries) e.key: e.value.toJson()},
     'quizzes': {
       for (final MapEntry(:key, value: (right, of)) in quizzes.entries) key: [right, of],
@@ -176,6 +187,22 @@ class Progress extends ChangeNotifier {
 
   /// Whole days from today to the exam, never negative.
   int daysLeft([DateTime? now]) => max(0, dayOf(exam) - dayOf(now ?? DateTime.now()));
+
+  /// Null from the exam day on.
+  Pace? pace([DateTime? now]) {
+    final today = dayOf(now ?? DateTime.now());
+    return today >= dayOf(exam)
+        ? null
+        : Pace(
+            start: start ?? today,
+            exam: dayOf(exam),
+            today: today,
+            lessons: lessons.length,
+            done: done.length,
+            papers: papers.length,
+            sat: papers.where((p) => took.containsKey(p.id)).length,
+          );
+  }
 
   bool studied(int day) => recalls.values.any((r) => r.asked == day);
 

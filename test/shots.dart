@@ -15,6 +15,7 @@ import 'package:tadar/study/content/course.dart';
 import 'package:tadar/study/content/papers.dart';
 import 'package:tadar/study/content/terms.dart';
 import 'package:tadar/study/progress.dart';
+import 'package:tadar/study/review.dart';
 import 'package:tadar/ui/home_screen.dart';
 import 'package:tadar/ui/study/exam_player.dart';
 import 'package:tadar/ui/study/lesson_player.dart';
@@ -104,6 +105,17 @@ void shots(Brightness b) {
       Progress.instance.done
         ..clear()
         ..addAll([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      // Nine lessons after one day, four and seven.
+      final today = dayOf(DateTime.now());
+      final exam = Progress.instance.exam;
+      Progress.instance.exam = DateTime.now().add(const Duration(days: 42));
+      for (final (days, say) in [(1, 'יתרון'), (4, 'בקצב'), (7, 'פיגור')]) {
+        Progress.instance.start = today - days;
+        await show(t, HomeScreen(key: UniqueKey()), b);
+        expect(find.textContaining(say), findsWidgets);
+        await snap(t, '${b.name}_pace_$days');
+      }
+      Progress.instance.exam = exam;
       for (final (i, name) in ['home', 'review', 'exams', 'terms'].indexed) {
         await show(t, HomeScreen(key: ValueKey(i), tab: i), b);
         await snap(t, '${b.name}_$name');

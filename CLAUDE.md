@@ -37,4 +37,7 @@ Claude" export without an API. Built in stages, see TASKS.md.
   `trial-*`, which doesn't start the release workflow. Never 1.0.0 without "שחרר".
 - `lib/study/review.dart` + `progress.dart` hold the spaced review; `reminder.dart`
   books a notification a day until the exam (60 at most) on the device.
+- `lib/study/pace.dart` says how the work stands against the plan (all lessons until ten
+  days before the exam, then the papers), counted from `Progress.start`, the first day
+  the app was opened. Behind means missing this morning, not tonight.
 - No homelab server: reminders are local, `server/` was dropped from the starter.

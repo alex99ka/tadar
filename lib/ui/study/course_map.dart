@@ -8,10 +8,13 @@ import 'notebook.dart';
 
 /// The course as a signal: one sample per lesson, as tall as it matters in
 /// the exam. It slides sideways like a fold-out strip. Tapping a sample picks
-/// its lesson.
+/// its lesson. A line stands where the plan wants to be tonight.
 class CourseMap extends StatefulWidget {
-  const CourseMap({super.key, required this.picked, required this.onPick});
+  const CourseMap({super.key, required this.picked, required this.onPick, this.goal});
   final Lesson picked;
+
+  /// Lessons the plan wants done by tonight.
+  final int? goal;
   final ValueChanged<Lesson> onPick;
 
   @override
@@ -62,7 +65,7 @@ class _CourseMapState extends State<CourseMap> with SingleTickerProviderStateMix
               ),
               child: CustomPaint(
                 size: Size(width < box.maxWidth ? box.maxWidth : width, _zero + 2 * square),
-                painter: _MapPainter(widget.picked, Pens.of(context), _grow, {
+                painter: _MapPainter(widget.picked, widget.goal, Pens.of(context), _grow, {
                   ...Progress.instance.done,
                 }),
               ),
@@ -75,8 +78,9 @@ class _CourseMapState extends State<CourseMap> with SingleTickerProviderStateMix
 }
 
 class _MapPainter extends CustomPainter {
-  _MapPainter(this.picked, this.pens, this.grow, this.done) : super(repaint: grow);
+  _MapPainter(this.picked, this.goal, this.pens, this.grow, this.done) : super(repaint: grow);
   final Lesson picked;
+  final int? goal;
   final Pens pens;
   final Animation<double> grow;
   final Set<int> done;
@@ -169,9 +173,38 @@ class _MapPainter extends CustomPainter {
         );
       }
     }
+
+    if (goal case final n?) {
+      final at = x(n) + _w / 2;
+      canvas.drawLine(
+        Offset(at, 0),
+        Offset(at, zero),
+        Paint()
+          ..color = pens.system
+          ..strokeWidth = 2.4,
+      );
+      final t = TextPainter(
+        text: TextSpan(
+          text: 'היום',
+          style: TextStyle(
+            fontFamily: 'Rubik',
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: pens.ink,
+            backgroundColor: pens.paper,
+          ),
+        ),
+        textDirection: TextDirection.rtl,
+      )..layout();
+      t.paint(canvas, Offset(n > 1 ? at - t.width - 6 : at + 6, 3));
+      t.dispose();
+    }
   }
 
   @override
   bool shouldRepaint(_MapPainter old) =>
-      old.picked != picked || old.pens != pens || old.done.length != done.length;
+      old.picked != picked ||
+      old.goal != goal ||
+      old.pens != pens ||
+      old.done.length != done.length;
 }

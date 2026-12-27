@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tadar/study/content/course.dart';
 import 'package:tadar/study/content/papers.dart';
+import 'package:tadar/study/pace.dart';
 import 'package:tadar/study/progress.dart';
 import 'package:tadar/study/reminder.dart';
 import 'package:tadar/study/review.dart';
@@ -20,6 +21,7 @@ void main() {
       ..recalls.clear()
       ..quizzes.clear()
       ..exam = DateTime(2027, 2, 14)
+      ..start = null
       ..remindAt = 19 * 60
       ..sitting = null
       ..marks.clear()
@@ -153,6 +155,91 @@ void main() {
     // Forgotten for a day: three hours, not twenty four.
     await p.handIn(now: after(60 * 24));
     expect(p.took[paper.id], 180);
+  });
+
+  group('the pace', () {
+    Pace pace(int day, int done, {int sat = 0, int exam = 49}) =>
+        Pace(start: 0, exam: exam, today: day, lessons: 67, done: done, papers: 5, sat: sat);
+
+    test('49 days: the lessons end ten days before the exam', () {
+      expect(pace(0, 0).finish, 39);
+      expect(
+        [
+          for (final d in [0, 1, 2, 3, 19, 37, 38, 45]) pace(d, 0).goal,
+        ],
+        [
+          2, 4, 6, 7, 35, 66, 67, 67, //
+        ],
+      );
+      expect([for (var d = 39; d < 49; d++) pace(d, 67).goal], [1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+    });
+
+    test('doing what it says always ends in time, from any day and any gap', () {
+      for (var exam = 1; exam <= 60; exam++) {
+        for (var from = 0; from < exam; from++) {
+          for (final had in [0, 10, 40, 66]) {
+            var done = had;
+            final end = from < pace(from, had, exam: exam).finish
+                ? pace(from, had, exam: exam).finish
+                : exam;
+            for (var d = from; d < end && done < 67; d++) {
+              done += pace(d, done, exam: exam).perDay.ceil();
+            }
+            expect(done, greaterThanOrEqualTo(67), reason: '$had done, day $from of $exam');
+            // Keeping to the line never counts as behind.
+            final p = pace(from, had, exam: exam);
+            if (from + 1 < exam && p.left > 0 && p.goal < 67) {
+              expect(pace(from + 1, had + p.left, exam: exam).behind, 0);
+            }
+          }
+        }
+      }
+    });
+
+    test('says behind, on pace or ahead, and what to do', () {
+      expect(pace(0, 0).words.$1, 'בקצב');
+      expect(pace(0, 0).words.$2, startsWith('להיום: שני שיעורים.'));
+      expect(pace(0, 1).words.$2, startsWith('להיום: שיעור אחד.'));
+      expect(pace(0, 2).words, ('בקצב', 'המנה של היום הושלמה.'));
+      expect(pace(0, 5).words.$1, 'יתרון של 3 שיעורים');
+      // Missing yesterday's share is a gap, missing today's is not yet.
+      expect(pace(1, 1).words.$1, 'פיגור של שיעור אחד');
+      expect(pace(1, 2).words.$1, 'בקצב');
+      expect(pace(42, 60).words, (
+        'פיגור של 7 שיעורים',
+        'להשלמה היום: 7 שיעורים. אפשר גם אחד ביום עד המבחן.',
+      ));
+      expect(pace(20, 67).words.$1, 'כל השיעורים הושלמו');
+      expect(pace(39, 67).words, ('בקצב', 'להיום: מבחן אחד.'));
+      expect(pace(43, 67).words, (
+        'פיגור של שני מבחנים',
+        'להשלמה היום: 3 מבחנים. אפשר גם אחד ביום עד המבחן.',
+      ));
+      expect(pace(43, 67, sat: 5).words.$1, 'הכול הושלם');
+    });
+
+    test('is counted from the first day, on the real dates', () async {
+      p.start = dayOf(DateTime(2026, 12, 27));
+      p.done.addAll([for (var n = 1; n <= 9; n++) n]);
+      expect(p.pace(DateTime(2027, 1, 6, 20))!.words, (
+        'פיגור של 9 שיעורים',
+        'להשלמה היום: 10 שיעורים. אפשר גם 2 ביום, ולסיים לפני 4.2.',
+      ));
+      expect(p.pace(DateTime(2027, 2, 13)), isNotNull);
+      expect(p.pace(DateTime(2027, 2, 14)), isNull);
+
+      // An update from a trial without it starts the count once, and keeps it.
+      final old = p.toJson()..remove('start');
+      SharedPreferences.setMockInitialValues({'study': jsonEncode(old)});
+      p.start = null;
+      await p.load();
+      expect(p.start, dayOf(DateTime.now()));
+      p.start = 5;
+      await p.setReminder(null);
+      p.start = null;
+      await p.load();
+      expect(p.start, 5);
+    });
   });
 
   group('the daily reminder', () {

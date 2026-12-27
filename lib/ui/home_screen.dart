@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/tour.dart';
 import '../study/content/course.dart';
 import '../study/model.dart';
+import '../study/pace.dart';
 import '../study/progress.dart';
 import '../study/review.dart';
 import 'settings_page.dart';
@@ -118,6 +119,8 @@ class _LessonsPageState extends State<_LessonsPage> {
         final quiz = _chosen == null ? Progress.instance.openQuiz : null;
         final due = Progress.instance.due().length;
         final (count, unit) = _days(Progress.instance.daysLeft());
+        final pace = Progress.instance.pace();
+        final goal = pace == null || pace.onPapers ? null : pace.goal;
         return NotePage(
           children: [
             SizedBox(height: MediaQuery.paddingOf(context).top),
@@ -182,11 +185,13 @@ class _LessonsPageState extends State<_LessonsPage> {
                 ],
               ),
             ),
-            CourseMap(picked: l, onPick: (p) => setState(() => _chosen = p)),
+            if (pace != null) _PaceNote(pace),
+            CourseMap(picked: l, goal: goal, onPick: (p) => setState(() => _chosen = p)),
             Padding(
               padding: noteSide,
               child: Text(
-                'כל מקל הוא שיעור. גבוה יותר: חשוב יותר למבחן.',
+                'כל מקל הוא שיעור. גבוה יותר: חשוב יותר למבחן.'
+                '${goal == null ? '' : ' הקו: היעד להיום.'}',
                 style: noteText(pens, size: 14, color: pens.muted),
               ),
             ),
@@ -270,6 +275,34 @@ class _LessonsPageState extends State<_LessonsPage> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Behind the plan, on it or ahead of it, and what to do today.
+class _PaceNote extends StatelessWidget {
+  const _PaceNote(this.pace);
+  final Pace pace;
+
+  @override
+  Widget build(BuildContext context) {
+    final pens = Pens.of(context);
+    final late = pace.behind > 0;
+    final color = late ? pens.wrong : pens.right;
+    final (title, body) = pace.words;
+    return MarginRow(
+      vertical: square / 2,
+      mark: Icon(late ? Icons.priority_high : Icons.check, size: 22, color: color),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: noteText(pens, size: 19, color: color, weight: FontWeight.w700),
+          ),
+          Text(body, style: noteText(pens, size: 16)),
+        ],
+      ),
     );
   }
 }
