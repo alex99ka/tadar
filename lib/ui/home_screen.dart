@@ -26,13 +26,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: IndexedStack(
-      index: _tab,
+    body: Stack(
+      fit: StackFit.expand,
       children: [
-        _LessonsPage(onReview: () => setState(() => _tab = 1)),
-        const _ReviewPage(),
-        const _ExamsPage(),
-        const GlossaryPage(),
+        IndexedStack(
+          index: _tab,
+          children: [
+            _LessonsPage(onReview: () => setState(() => _tab = 1)),
+            const _ReviewPage(),
+            const _ExamsPage(),
+            const GlossaryPage(),
+          ],
+        ),
+        // Text scrolls away before it reaches the phone's clock.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: MediaQuery.paddingOf(context).top,
+          child: ColoredBox(color: Pens.of(context).paper),
+        ),
       ],
     ),
     bottomNavigationBar: DividerTabs(
