@@ -20,6 +20,7 @@ void main() {
       ..done.clear()
       ..recalls.clear()
       ..quizzes.clear()
+      ..places.clear()
       ..exam = DateTime(2027, 2, 14)
       ..start = null
       ..remindAt = 19 * 60
@@ -98,14 +99,17 @@ void main() {
     await p.answer(lessonAt(1).questions.first, right: true);
     await p.finishQuiz(course.first, 7, 10);
     await p.setReminder(null);
+    await p.leave('19', (at: 4, seed: 7, drawn: ['conv-length'], picked: {'conv-length': 2}));
     final saved = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
     p
       ..recalls.clear()
       ..quizzes.clear()
+      ..places.clear()
       ..remindAt = 0
       ..read(saved);
     expect(jsonDecode(jsonEncode(p.toJson())), saved);
     expect(p.quizzes, {'א': (7, 10)});
+    expect((p.places['19']!.at, p.halfway), (4, lessonAt(19)));
     expect(p.remindAt, isNull);
 
     p.recalls.clear();

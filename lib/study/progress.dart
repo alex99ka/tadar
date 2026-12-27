@@ -10,6 +10,10 @@ import 'model.dart';
 import 'pace.dart';
 import 'review.dart';
 
+/// Where a lesson or a chapter quiz was left: the page, the dice its options
+/// were shuffled with, the questions that were drawn for it, and the answers.
+typedef Place = ({int at, int seed, List<String> drawn, Map<String, int> picked});
+
 /// What was finished and answered, on this device.
 class Progress extends ChangeNotifier {
   Progress._();
@@ -23,6 +27,9 @@ class Progress extends ChangeNotifier {
 
   /// Chapter letter → right answers and questions, in its last quiz.
   final quizzes = <String, (int, int)>{};
+
+  /// Lesson number or chapter letter → where it was left in the middle.
+  final places = <String, Place>{};
   DateTime exam = DateTime(2027, 2, 14);
 
   /// The day the plan is counted from: the first one the app was opened.
@@ -74,6 +81,15 @@ class Progress extends ChangeNotifier {
       final [right as int, of as int] = value as List;
       quizzes[key as String] = (right, of);
     }
+    for (final MapEntry(:key, :value) in ((j['places'] as Map?) ?? {}).entries) {
+      final [at as int, seed as int, drawn as List, picked as Map] = value as List;
+      places[key as String] = (
+        at: at,
+        seed: seed,
+        drawn: drawn.cast<String>(),
+        picked: picked.cast<String, int>(),
+      );
+    }
     if (j.containsKey('remindAt')) remindAt = j['remindAt'] as int?;
     for (final MapEntry(:key, :value) in ((j['marks'] as Map?) ?? {}).entries) {
       marks[key as String] = (value as num).toDouble();
@@ -91,6 +107,9 @@ class Progress extends ChangeNotifier {
     'recalls': {for (final e in recalls.entries) e.key: e.value.toJson()},
     'quizzes': {
       for (final MapEntry(:key, value: (right, of)) in quizzes.entries) key: [right, of],
+    },
+    'places': {
+      for (final MapEntry(:key, value: p) in places.entries) key: [p.at, p.seed, p.drawn, p.picked],
     },
     'remindAt': remindAt,
     'marks': marks,
@@ -119,8 +138,21 @@ class Progress extends ChangeNotifier {
     return _save();
   }
 
+  Future<void> leave(String key, Place place) {
+    places.remove(key); // the last one left goes last
+    places[key] = place;
+    return _save();
+  }
+
+  /// The next time opens from the first page.
+  Future<void> restart(String key) {
+    places.remove(key);
+    return _save();
+  }
+
   Future<void> finish(Lesson l, {DateTime? now}) {
     done.add(l.n);
+    places.remove('${l.n}');
     // What was skipped waits in tomorrow's review.
     for (final q in l.questions.where((q) => !recalls.containsKey(q.id))) {
       _asked(q, right: false, now: now);
@@ -130,6 +162,7 @@ class Progress extends ChangeNotifier {
 
   Future<void> finishQuiz(Chapter c, int right, int of) {
     quizzes[c.letter] = (right, of);
+    places.remove(c.letter);
     return _save();
   }
 
@@ -206,11 +239,14 @@ class Progress extends ChangeNotifier {
 
   bool studied(int day) => recalls.values.any((r) => r.asked == day);
 
+  /// Skips what an update took out of the course.
+  static List<Question> questions(Iterable<String> ids) => [for (final id in ids) ?_byId[id]];
+
   /// Seen before and still in the course, longest overdue first.
   List<Question> _known(bool Function(Recall r) where) {
     final ids = recalls.keys.where((id) => _byId.containsKey(id) && where(recalls[id]!)).toList()
       ..sort((a, b) => recalls[a]!.due - recalls[b]!.due);
-    return [for (final id in ids) _byId[id]!];
+    return questions(ids);
   }
 
   /// What waits for review on [day], today by default.
@@ -244,6 +280,12 @@ class Progress extends ChangeNotifier {
     ]).take(4).toList();
     return [...own.take(10 - before.length), ...before]..shuffle(random);
   }
+
+  /// The lesson left in the middle last.
+  Lesson? get halfway => switch (places.keys.map(int.tryParse).nonNulls.lastOrNull) {
+    final n? => lessonAt(n),
+    null => null,
+  };
 
   bool finished(Chapter c) => c.lessons.every((l) => done.contains(l.n));
 

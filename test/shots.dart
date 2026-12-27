@@ -124,6 +124,14 @@ void shots(Brightness b) {
       await show(t, HomeScreen(key: UniqueKey()), b, size: const Size(360, 1900));
       expect(find.textContaining('ד״ר בועז כהן'), findsOneWidget);
       await snap(t, '${b.name}_home_all');
+      // One lesson left in the middle is the next one, another is further on.
+      const place = (at: 6, seed: 1, drawn: <String>[], picked: <String, int>{});
+      Progress.instance.places.addAll({'10': place, '19': place});
+      await show(t, HomeScreen(key: UniqueKey()), b, size: const Size(360, 1100));
+      expect(find.text('המשך השיעור מעמוד 7'), findsOneWidget);
+      expect(find.textContaining('נעצר באמצע'), findsOneWidget);
+      await snap(t, '${b.name}_home_halfway');
+      Progress.instance.places.clear();
       await show(t, const SettingsPage(), b);
       await snap(t, '${b.name}_settings');
       await show(t, TermPage(termById('convolution')), b);

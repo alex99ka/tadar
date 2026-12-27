@@ -81,15 +81,19 @@ class _Heading extends StatelessWidget {
   );
 }
 
-void _openQuiz(BuildContext context, Chapter c) => Navigator.push(
-  context,
-  MaterialPageRoute<void>(
-    builder: (_) => LessonPlayer.quiz(
-      Progress.instance.quiz(c),
-      onScore: (right, of) => Progress.instance.finishQuiz(c, right, of),
+void _openQuiz(BuildContext context, Chapter c) {
+  final quiz = Progress.instance.quiz(c); // once: the route may build again
+  Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => LessonPlayer.quiz(
+        quiz,
+        chapter: c,
+        onScore: (right, of) => Progress.instance.finishQuiz(c, right, of),
+      ),
     ),
-  ),
-);
+  );
+}
 
 class _LessonsPage extends StatefulWidget {
   const _LessonsPage({required this.onReview});
@@ -115,8 +119,10 @@ class _LessonsPageState extends State<_LessonsPage> {
       listenable: Progress.instance,
       builder: (context, _) {
         final done = Progress.instance.done;
+        final places = Progress.instance.places;
         final l = _chosen ?? Progress.instance.next;
         final quiz = _chosen == null ? Progress.instance.openQuiz : null;
+        final halfway = Progress.instance.halfway;
         final due = Progress.instance.due().length;
         final (count, unit) = _days(Progress.instance.daysLeft());
         final pace = Progress.instance.pace();
@@ -215,7 +221,7 @@ class _LessonsPageState extends State<_LessonsPage> {
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: () => _openQuiz(context, quiz),
-                      child: const Text('התחלת הבוחן'),
+                      child: Text(places.containsKey(quiz.letter) ? 'המשך הבוחן' : 'התחלת הבוחן'),
                     ),
                   ],
                 ),
@@ -241,14 +247,37 @@ class _LessonsPageState extends State<_LessonsPage> {
                     child: Text(
                       !l.ready
                           ? 'השיעור עוד נכתב'
+                          : places.containsKey('${l.n}')
+                          ? 'המשך השיעור מעמוד ${places['${l.n}']!.at + 1}'
                           : done.contains(l.n)
                           ? 'לעבור על השיעור שוב'
                           : 'התחלת השיעור',
                     ),
                   ),
+                  if (places.containsKey('${l.n}'))
+                    TextButton(
+                      onPressed: () {
+                        Progress.instance.restart('${l.n}');
+                        _open(l);
+                      },
+                      child: const Text('לפתוח מההתחלה'),
+                    ),
                 ],
               ),
             ),
+            if (halfway != null && halfway != l)
+              MarginRow(
+                vertical: square / 2,
+                onTap: () => _open(halfway),
+                mark: Text(
+                  '${halfway.n}',
+                  style: noteText(pens, color: pens.plum, weight: FontWeight.w700),
+                ),
+                child: Text(
+                  'נעצר באמצע: ${halfway.title}',
+                  style: noteText(pens, color: pens.plum, weight: FontWeight.w500),
+                ),
+              ),
             if (due > 0)
               MarginRow(
                 vertical: square / 2,
@@ -378,7 +407,11 @@ class _ChapterRowsState extends State<_ChapterRows> {
                 done.contains(l.n)
                     ? Icon(Icons.check, color: pens.plum, size: 22, semanticLabel: 'הושלם')
                     : Text(
-                        l.ready ? 'מוכן' : 'עוד נכתב',
+                        Progress.instance.places.containsKey('${l.n}')
+                            ? 'באמצע'
+                            : l.ready
+                            ? 'מוכן'
+                            : 'עוד נכתב',
                         style: noteText(pens, size: 14, color: l.ready ? pens.plum : pens.muted),
                       ),
               ),
@@ -400,6 +433,7 @@ class _ChapterRowsState extends State<_ChapterRows> {
               Text(
                 switch (Progress.instance.quizzes[c.letter]) {
                   (final right, final of) => '$right מתוך $of',
+                  _ when Progress.instance.places.containsKey(c.letter) => 'באמצע',
                   null => Progress.instance.finished(c) ? 'מוכן' : 'אחרי השיעורים',
                 },
                 style: noteText(

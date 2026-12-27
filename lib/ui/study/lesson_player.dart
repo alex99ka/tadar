@@ -16,23 +16,35 @@ import 'rich.dart';
 
 /// Opening, warm-up from earlier lessons, cards, questions, summary: one per
 /// page, moved with the thumb. Or a quiz: just questions, then the score.
+/// Closed in the middle, it opens again on the same page with the same answers.
 class LessonPlayer extends StatefulWidget {
-  const LessonPlayer(Lesson this.lesson, {super.key, this.start = 0, this.shuffle = true})
+  const LessonPlayer(Lesson this.lesson, {super.key, this.start, this.shuffle = true})
     : quiz = const [],
+      chapter = null,
       onScore = null;
 
-  const LessonPlayer.quiz(this.quiz, {super.key, this.onScore, this.start = 0, this.shuffle = true})
-    : lesson = null;
+  const LessonPlayer.quiz(
+    this.quiz, {
+    super.key,
+    this.chapter,
+    this.onScore,
+    this.start,
+    this.shuffle = true,
+  }) : lesson = null;
 
   /// Null in a quiz.
   final Lesson? lesson;
   final List<Question> quiz;
 
+  /// The one the quiz closes. Null in the daily review, which needs no place
+  /// kept: what was answered is no longer due.
+  final Chapter? chapter;
+
   /// Gets the right answers, out of all the quiz's questions.
   final void Function(int right, int of)? onScore;
 
   /// First page and fixed option order, for the screenshot tests.
-  final int start;
+  final int? start;
   final bool shuffle;
 
   @override
@@ -40,22 +52,44 @@ class LessonPlayer extends StatefulWidget {
 }
 
 class _LessonPlayerState extends State<LessonPlayer> {
-  late final _pages = PageController(initialPage: widget.start);
-  late int _at = widget.start;
-  final _picked = <String, int>{};
+  late final _key =
+      widget.chapter?.letter ?? (widget.lesson == null ? null : '${widget.lesson!.n}');
+  late final Place? _left = widget.start == null ? Progress.instance.places[_key] : null;
+  late final _pages = PageController(initialPage: _at);
+  late int _at = widget.start ?? min(_left?.at ?? 0, _steps.length - 1);
+  late final _picked = {...?_left?.picked};
   final _screen = GlobalKey();
 
-  late final _warmup = [if (widget.lesson case final l?) ...Progress.instance.warmup(l)];
+  /// The warm-up, or the whole quiz. Drawn once: answering changes the draw.
+  late final _drawn = switch ((_left, widget.lesson)) {
+    (final left?, _) => Progress.questions(left.drawn),
+    (_, final l?) => Progress.instance.warmup(l),
+    _ => widget.quiz,
+  };
   late final List<Object> _steps = [
-    if (widget.lesson case final l?) ...[#cover, ..._warmup, ...l.cards, ...l.questions],
-    ...widget.quiz,
+    if (widget.lesson != null) #cover,
+    ..._drawn,
+    if (widget.lesson case final l?) ...[...l.cards, ...l.questions],
     #summary,
   ];
+  late final _seed = _left?.seed ?? Random().nextInt(1 << 30);
+  late final _dice = Random(_seed);
   late final _order = {
     for (final q in _steps.whereType<Question>())
       q.id: [for (var i = 0; i < q.options.length; i++) i]
-        ..shuffle(widget.shuffle ? null : Random(q.id.length)),
+        ..shuffle(widget.shuffle ? _dice : Random(q.id.length)),
   };
+
+  void _keep() {
+    if (_key case final key?) {
+      Progress.instance.leave(key, (
+        at: _at,
+        seed: _seed,
+        drawn: [for (final q in _drawn) q.id],
+        picked: {..._picked},
+      ));
+    }
+  }
 
   @override
   void dispose() {
@@ -67,6 +101,7 @@ class _LessonPlayerState extends State<LessonPlayer> {
   void _pick(Question q, int option) {
     if (_picked.containsKey(q.id)) return;
     setState(() => _picked[q.id] = option);
+    _keep();
     Progress.instance.answer(q, right: option == q.answer);
   }
 
@@ -78,8 +113,8 @@ class _LessonPlayerState extends State<LessonPlayer> {
       // an answer, it stops asking by itself.
       if (p.remindAt != null) await allowReminders();
     } else {
-      final right = widget.quiz.where((q) => _picked[q.id] == q.answer).length;
-      widget.onScore?.call(right, widget.quiz.length);
+      final right = _drawn.where((q) => _picked[q.id] == q.answer).length;
+      widget.onScore?.call(right, _drawn.length);
     }
     if (mounted) Navigator.pop(context);
   }
@@ -116,7 +151,10 @@ class _LessonPlayerState extends State<LessonPlayer> {
       pages: _pages,
       at: _at,
       count: _steps.length,
-      onPage: (i) => setState(() => _at = i),
+      onPage: (i) {
+        setState(() => _at = i);
+        _keep();
+      },
       page: (i) => _page(_steps[i]),
       screen: _screen,
       action: widget.lesson != null || step is Question ? AskButton(_ask) : null,
@@ -151,12 +189,12 @@ class _LessonPlayerState extends State<LessonPlayer> {
       onPick: (o) => _pick(q, o),
       heading: widget.lesson == null
           ? 'מתוך ${lessonOf(q).title}'
-          : _warmup.contains(q)
+          : _drawn.contains(q)
           ? 'חימום: משהו שכבר למדת'
           : 'בדיקה עצמית',
     ),
     #cover => _CoverPage(widget.lesson!),
-    _ => _SummaryPage(widget.lesson, widget.lesson?.questions ?? widget.quiz, _picked),
+    _ => _SummaryPage(widget.lesson, widget.lesson?.questions ?? _drawn, _picked),
   };
 }
 
