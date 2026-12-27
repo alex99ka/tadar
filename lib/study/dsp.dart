@@ -102,6 +102,9 @@ String piLabel(double m) {
   return '${n < 0 ? '\u2212' : ''}${n.abs() == 1 ? '' : n.abs()}π${d == 1 ? '' : '/$d'}';
 }
 
+/// An angle as a fraction of π, or in radians when it isn't a plain one.
+String angleLabel(double rad) => _piPart(rad / pi) == null ? short(rad) : piLabel(rad / pi);
+
 /// 0.25 → 1/4.
 String fracLabel(double v) =>
     piLabel(v).replaceFirst(RegExp(r'(?<![\d.])π'), '1').replaceFirst('π', '');

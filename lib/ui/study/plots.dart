@@ -239,7 +239,10 @@ class _StemPainter extends CustomPainter {
           _text(
             canvas,
             write(s.sig[n].toDouble()),
-            at + Offset(0, s.sig[n] < 0 ? 15 : -15),
+            // No room under a long negative stem: over the axis instead.
+            at.dy + 15 > floor - 8
+                ? Offset(at.dx, y(0) - 13)
+                : at + Offset(0, s.sig[n] < 0 ? 15 : -15),
             TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w500,

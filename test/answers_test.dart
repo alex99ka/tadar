@@ -74,6 +74,19 @@ void words(String id, String want) => _only(id, (o) => o == want);
 bool sameWave(double Function(double) a, double Function(double) b) =>
     [for (var t = -1.0; t < 1; t += 0.07) (a(t) - b(t)).abs() < 1e-9].every((s) => s);
 
+/// F[k] straight from the definition, apart from the app's own code.
+C dft(List<num> x, int k) =>
+    [for (final (n, v) in x.indexed) c(v) * e(-2 * pi * k * n / x.length)].reduce((a, b) => a + b);
+
+C idft(List<C> f, int n) =>
+    [for (final (k, v) in f.indexed) v * e(2 * pi * k * n / f.length)].reduce((a, b) => a + b) /
+    c(f.length);
+
+/// The other half of a real signal's DFT.
+List<C> whole(int n, List<C> half) => [
+  for (var k = 0; k < n; k++) k < half.length ? half[k] : half[n - k].conj,
+];
+
 typedef Wave = double Function(double t);
 
 /// Everything at frequency [f] in a sum of waves with period [T], as a·e^{φj}.
@@ -434,6 +447,134 @@ void main() {
     }
   });
 
+  test('chapter ז', () {
+    final r3 = sqrt(3);
+    value('dft-f0', dft([2, -1, 4, 3], 0));
+    value('dft-root2', e(-2 * pi * 2 / 8));
+    value('dft-root6', e(-2 * pi * 6 / 8));
+    words('dft-fft-what', 'אותן תוצאות, פחות פעולות');
+    value('dft-extend', c([1, 2, 3][7 % 3]));
+    words('dft-meaning', r'אין בו רכיב בתדר של $k=5$');
+
+    value('n4-f1', dft([2, 0, 1, -1], 1));
+    value('n4-f2', dft([2, 0, 1, -1], 2));
+    value('n4-f3', c(5, -2).conj);
+    value('n4-arg', c(c(-2, 2).angle));
+    words('n4-neg-mag', r'גודל 5 ופאזה $\pi$');
+    expect([c(-5).abs, c(-5).angle], [5, pi]);
+    value('n4-eight', dft([1, 2, 3, 4, 1, 2, 3, 4], 1));
+
+    value('n3-root', e(-2 * pi / 3));
+    value('n3-f1', dft([1, 1, 0], 1));
+    value('n6-f3', dft([1, 2, 0, 0, 0, 1], 3));
+    value('n6-mag1', c(dft([1, 1, 1, 1, 0, 0], 1).abs));
+    value('n6-f5', dft([1, 1, 1, 1, 0, 0], 5));
+    words('n6-pad', r'$k=2$');
+    expect(dft([3, 1, 7, 0, 0, 0], 4).near(dft([3, 1, 7], 2)), isTrue);
+
+    words('sh-mag', 'לא משתנה');
+    value('sh-factor', e(-2 * pi * 2 / 8));
+    value('per-wrap', dft([1, 1, 1, 1, 0, 0], 13));
+    value('lin-mix', c(2) * c(1, 1) + c(3) * c(0, -2));
+    List<int> four(String o) => [for (final m in _bare(o).split(',')) int.parse(m)];
+    _only('sh-cyclic', (o) => '${four(o)}' == '${[for (var n = 0; n < 4; n++) (n - 1) % 4 + 1]}');
+    value('sum-window', c(_sum((n) => [1, 2, 3, 4][n % 4], 5, 8)));
+
+    value('sym-conj', c(2, -2).conj);
+    value('sym-phase', c(c(1, r3).conj.angle));
+    value('sym-pi', c(c(-1).conj.angle));
+    value('sym-count', c(10 ~/ 2 + 1));
+    value('sym-wide', whole(9, [c(3), c(r3, -1), c(2, -2), c(-1), c(1, r3)])[14 % 9]);
+    _only('sym-f0', (o) => texValue(_bare(o)).im != 0);
+    words('sym-even', 'כל הערכים ממשיים');
+    expect(
+      [
+        for (var k = 0; k < 4; k++) dft([3, 1, 0, 1], k).re.round(),
+      ],
+      [5, 3, 1, 3],
+    );
+
+    double energy(List<num> x) =>
+        [for (var k = 0; k < x.length; k++) pow(dft(x, k).abs, 2) * 1.0].reduce((a, b) => a + b);
+    value('pv-energy', c(energy([1, 0, -1, 2])));
+    value('pv-missing', c(sqrt(4 * 12 - 36 - 4 - 4)));
+    value('const-f0', dft(List.filled(8, 5), 0));
+    value('const-f3', dft(List.filled(8, 5), 3));
+    value('impulse-dft', c(dft([1, 0, 0, 0, 0, 0, 0, 0], 5).abs));
+    final pulse = [for (var n = 0; n < 12; n++) n < 4 ? 1 : 0];
+    value(
+      'pulse-zero',
+      c([for (var k = 1; k < 12; k++) k].firstWhere((k) => dft(pulse, k).abs < 1e-9)),
+    );
+
+    words('idft-diff', 'בסימן שבחזקה ובחלוקה ב-N');
+    value('idft-x0', idft([c(6), c(1, 2), c(0), c(1, -2)], 0));
+    value('idft-x1', idft([c(4), c(-2, 2), c(4), c(-2, -2)], 1));
+    _only('idft-flat', (o) {
+      final x = four(o);
+      return [for (var k = 0; k < 6; k++) dft(x, k).near(c(6))].every((same) => same);
+    });
+    value('idft-dc', c(3 / 9));
+    value('idft-pair', idft([c(0), c(0, 2), c(0), c(0, -2)], 1));
+
+    value('cs-dc', c(10 / 4));
+    value('cs-amp', c(2 * c(-2, 2).abs / 4));
+    formula('cs-half', (n) => idft([c(0), c(0), c(0), c(-12), c(0), c(0)], n.round()));
+    value('cs-freq', c(2 / 6));
+    value('cs-count', c((9 - 1) / 2));
+    value('cs-back', dft([for (var n = 0; n < 5; n++) 2 + 3 * cos(2 * pi * n / 5 + pi / 4)], 1));
+
+    // What the cards print.
+    void prints(List<num> x, List<C> want) {
+      for (final (k, v) in want.indexed) {
+        expect(dft(x, k).near(v), isTrue, reason: 'F[$k] of $x: ${dft(x, k)}');
+      }
+    }
+
+    prints([1, 2, 3, 4], [c(10), c(-2, 2), c(-2), c(-2, -2)]);
+    prints([1, -1, 3, 1], [c(4), c(-2, 2), c(4), c(-2, -2)]);
+    prints([1, 2, 3], [c(6), c(-3 / 2, r3 / 2), c(-3 / 2, -r3 / 2)]);
+    prints([3, 1, 2], [c(6), c(3 / 2, r3 / 2)]);
+    prints([1, 1, 1, 1, 0, 0], [c(4), c(0, -r3), c(1), c(0), c(1), c(0, r3)]);
+    prints([1, 2, 3, 0, 0, 0], [c(6), c(1 / 2, -5 * r3 / 2), c(-3 / 2, r3 / 2), c(2)]);
+    prints([1, 2, -1], [c(2), c(1 / 2, -3 * r3 / 2)]);
+    prints([0, 1, 1, 1, 1, 0], [c(4), C.polar(r3, -5 * pi / 6), C.polar(1, -2 * pi / 3), c(0)]);
+    for (var k = 1; k < 6; k++) {
+      final closed = c(0, -1).pow(c(k)) * c(sin(2 * pi * k / 3) / sin(pi * k / 6));
+      expect(dft([1, 1, 1, 1, 0, 0], k).near(closed), isTrue);
+      expect(
+        dft(
+          pulse,
+          k,
+        ).near(C.polar(1, -pi * 3 * k / 12) * c(sin(pi * k * 4 / 12) / sin(pi * k / 12))),
+        isTrue,
+      );
+    }
+    final exam26 = whole(4, [c(8), c(3, 1), c(2)]);
+    expect([for (var n = 0; n < 4; n++) idft(exam26, n).re.round()], [4, 1, 1, 2]);
+    final sheet = whole(9, [c(3), c(r3, -1), c(2, -2), c(-1), c(1, r3)]);
+    expect(idft(sheet, 0).near(c((7 + 2 * r3) / 9)), isTrue);
+    expect(idft(sheet, 3).near(c((-5 - 2 * r3) / 9)), isTrue);
+    final exam25 = whole(9, [c(r3, -1), c(1, r3), c(-1), c(2, -2), c(3)]);
+    expect(idft(exam25, 0).near(c((10 + r3) / 9, -1 / 9)), isTrue);
+    expect(idft(exam25, 3).near(c((r3 - 2) / 9, -1 / 9)), isTrue);
+    for (var n = 0; n < 6; n++) {
+      num at(List<num> x) => x[n % x.length];
+      expect(
+        2 / 3 + cos(2 * pi * n / 6 - pi / 2) / r3 + cos(2 * pi * n / 3) / 3,
+        closeTo(at([1, 1, 1, 1, 0, 0]), 1e-9),
+      );
+      expect(
+        2 / 3 + 2 * sqrt(7) / 3 * cos(2 * pi * n / 3 - atan(3 * r3)),
+        closeTo(at([1, 2, -1]), 1e-9),
+      );
+      expect(
+        1 + sqrt2 * cos(pi * n / 2 + 3 * pi / 4) + cos(pi * n),
+        closeTo(at([1, -1, 3, 1]), 1e-9),
+      );
+    }
+  });
+
   /// Lesson 19's own questions are checked in content_test.dart.
   test('no question was left out', () {
     final others = lessonAt(19).questions.map((q) => q.id).toSet()
@@ -524,6 +665,7 @@ void main() {
       r'\\mathrm\{Arg\}\\,f\(t\)|z\^N|n-a|n-2|3-n|n-k-a|nT_s|\\bar z|2\\pi t\+\\tfrac\\pi4|x\\!.*)$',
     );
     const conditions = {
+      r'\sum_{n=0}^{N-1}x[n]', r'\sin\frac{\pi k\cdot4}{12}', r'\frac{N-1}2', //
       '2x', r'3\theta', r'5\theta', r'x\big(\tfrac\pi2\big)', //
       r'2\,\mathrm{Re}(z)', r'\tan\theta', r'e^z', r'\mathrm{Arg}(e^{tj})', r'\frac{|y|}{|x|}', //
       r'x_1[0]x_2[1]+x_1[1]x_2[0]', r'-x_2[-3]', r'x_1[0]x_2[0]',

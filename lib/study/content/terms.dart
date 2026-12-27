@@ -368,7 +368,7 @@ const terms = <Term>[
   Term(
     'duration',
     'משך סופי',
-    forms: ['משך סופי', 'משכו', 'משכה'],
+    forms: ['משך סופי', 'משכו'],
     short: 'מספר הדגימות מהראשונה ששונה מאפס ועד האחרונה, כולל שתיהן.',
     tex: r'N_2-N_1+1',
     lesson: 8,
@@ -536,6 +536,82 @@ const terms = <Term>[
       P(r'גם $\frac{\sqrt2}{3\sqrt2}$ רציונלי, כי השורש מצטמצם. בודקים את היחס ולא כל מספר לבדו.'),
     ],
   ),
+  Term(
+    'dft',
+    'DFT',
+    forms: ['DFT'],
+    short: r'התמרת פורייה הבדידה. מקבלת $N$ דגימות של מחזור ומחזירה $N$ מספרים מרוכבים: גודל ופאזה לכל תדר.',
+    tex: r'\mathcal F_x[k]=\sum_{n=0}^{N-1}x[n]\,e^{-2\pi\frac{kn}Nj}',
+    lesson: 36,
+    full: [
+      P(
+        r'בקורס אין נרמול בהגדרה. לכן $\mathcal F_x[0]$ הוא סכום הדגימות ולא הממוצע, ולפני שקוראים אמפליטודה מחלקים ב-$N$.',
+      ),
+      Dft('x', Sig([1, 2, 3, 4]), from: 0, to: 7),
+    ],
+  ),
+  Term(
+    'idft',
+    'DFT הפוך',
+    forms: ['DFT הפוך', 'DFT ההפוך'],
+    short: 'הדרך חזרה מהספקטרום לדגימות. אותו סכום עם סימן הפוך בחזקה, חלקי N.',
+    tex: r'x[n]=\frac1N\sum_{k=0}^{N-1}\mathcal F_x[k]\,e^{2\pi\frac{kn}Nj}',
+    lesson: 42,
+    full: [P('בהרצאות הוא נקרא גם IDFT. הוא מחזיר בדיוק את האות המקורי, בלי שום אובדן.')],
+  ),
+  Term(
+    'fft',
+    'FFT',
+    forms: ['FFT'],
+    short: 'שיטה מהירה לחשב DFT. לא התמרה אחרת: התוצאה זהה.',
+    lesson: 36,
+    full: [P(r'כ-$2N\log_2N$ פעולות כפל במקום $2N^2$. ל-$N=1000$ זה בערך פי 100 פחות.')],
+  ),
+  Term(
+    'n-point',
+    'N-Point DFT',
+    forms: ['N-Point DFT', 'N-Point'],
+    short:
+        r'DFT שחושב עם $N$ מסוים. לאותו אות מחזורי אפשר לבחור כל כפולה של המחזור, והתוצאה משתנה.',
+    lesson: 37,
+    full: [
+      P(r'אם מכפילים את $N$ פי $m$, הערכים גדלים פי $m$ ומופיעים רק במקומות שהם כפולה של $m$.'),
+    ],
+  ),
+  Term(
+    'periodic-extension',
+    'המשכה מחזורית',
+    forms: ['המשכה מחזורית', 'המשכה המחזורית'],
+    short: 'משכפלים אות סופי שוב ושוב, עד שהוא מחזורי. על האות הזה ה-DFT עובד.',
+    lesson: 36,
+    full: [P('אם הסוף של הקטע לא מתחבר להתחלה, נוצרת בכל תפר קפיצה, וממנה באה הזליגה הספקטרלית.')],
+  ),
+  Term(
+    'zero-padding',
+    'ריפוד באפסים',
+    forms: ['ריפוד באפסים'],
+    short: 'הוספת אפסים בסוף האות לפני ה-DFT. ציר התדר נעשה צפוף יותר, אבל לא נוסף מידע.',
+    lesson: 38,
+    full: [P(r'ב-$\{1,2,3,0,0,0\}$ הערכים במקומות הזוגיים הם בדיוק ה-DFT של $\{1,2,3\}$.')],
+  ),
+  Term(
+    'parseval',
+    'זהות פרסבל',
+    forms: ['זהות פרסבל', 'פרסבל'],
+    short: 'האנרגיה בתדר שווה לאנרגיה בזמן, כפול N.',
+    tex: r'\sum_{n=0}^{N-1}|x[n]|^2=\frac1N\sum_{k=0}^{N-1}|\mathcal F_x[k]|^2',
+    lesson: 41,
+    full: [P('משמשת לבדיקה: מחשבים את שני הצדדים ורואים אם הם שווים. טעות בפאזה לא מתגלה כך.')],
+  ),
+  Term(
+    'pulse-train',
+    'רכבת פולסים',
+    forms: ['רכבת פולסים', 'רכבת הלמים'],
+    short: r'בכל מחזור $M$ דגימות של 1 ואחריהן אפסים. עם $M=1$ זו רכבת הלמים.',
+    tex: r'|\mathcal F_x[k]|=\left|\frac{\sin\frac{\pi kM}N}{\sin\frac{\pi k}N}\right|',
+    lesson: 41,
+    full: [P('פולסים רחבים נותנים ספקטרום צר סביב 0, וצרים נותנים ספקטרום רחב.')],
+  ),
 ];
 
 double _step(double n, List<double> _) => n >= 0 ? 1 : 0;
@@ -547,10 +623,11 @@ final _formToTerm = {
     for (final f in t.forms) f: t,
 };
 
-/// Any term in running Hebrew, with up to three prefix letters before it.
+/// Any term in running Hebrew, with up to three prefix letters before it, as
+/// few as it can: a ה that belongs to the term stays in it.
 /// Longest form first, so "תגובת הלם" wins over "הלם".
 final termPattern = RegExp(
-  '(?<![א-ת])([ובלכמשה]{0,3})(${(_formToTerm.keys.toList()..sort((a, b) => b.length - a.length)).map(RegExp.escape).join('|')})(?![א-ת])',
+  '(?<![א-ת])([ובלכמשה]{0,3}?)(${(_formToTerm.keys.toList()..sort((a, b) => b.length - a.length)).map(RegExp.escape).join('|')})(?![א-ת])',
 );
 
 Term termOf(RegExpMatch m) => _formToTerm[m[2]]!;

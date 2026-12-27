@@ -160,6 +160,8 @@ class _Parser {
     final m = RegExp(r'^_([a-z])(=|\\ge)?(.*)$').firstMatch(under) ?? no('sum over $under');
     double bound(String s) =>
         s.endsWith(r'\infty') ? (s.startsWith('-') ? -_far : _far) : texValue(s, vars: vars).re;
+    // Unbounded sums inside each other would take minutes.
+    if (m[2] == null && t.skip(i).contains(r'\sum')) no('nested sums');
     final from = m[2] == null ? -_far : bound(m[3]!);
     var to = _far;
     if (at == '^') {

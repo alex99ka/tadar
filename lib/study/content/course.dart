@@ -5,6 +5,7 @@ import 'ch02_sampling.dart';
 import 'ch03_operations.dart';
 import 'ch04_convolution.dart';
 import 'ch06_fourier.dart';
+import 'ch07_dft.dart';
 
 const _must = Weight.must, _useful = Weight.useful, _bg = Weight.background;
 
@@ -23,16 +24,7 @@ const course = <Chapter>[
     Lesson(27, 'רעש, תבניות ומחזור', _bg, 'הרצאה 8, מטלה 3'),
   ]),
   ch06,
-  Chapter('ז', 'DFT', [
-    Lesson(36, 'מה DFT עושה', _must, 'הרצאות 10–11'),
-    Lesson(37, 'ארבע נקודות ביד', _must, 'הרצאה 11'),
-    Lesson(38, 'שלוש ושש נקודות', _must, 'הרצאה 12, מטלה 4'),
-    Lesson(39, 'ליניאריות, מחזוריות והזזה', _must, 'הרצאות 12–13, מטלה 4'),
-    Lesson(40, 'סימטריה וציור על טווח רחב', _must, 'הרצאות 12–13, מטלה 4'),
-    Lesson(41, 'פרסבל ורכבת הלמים', _useful, 'הרצאות 11–12, מטלה 4'),
-    Lesson(42, 'DFT הפוך', _must, 'הרצאה 13'),
-    Lesson(43, 'סכום קוסינוסים', _must, 'הרצאות 13–14'),
-  ]),
+  ch07,
   Chapter('ח', 'תדרים וזליגה', [
     Lesson(44, 'ממקום k לתדר', _must, 'הרצאות 14–15'),
     Lesson(45, 'אמפליטודה, פאזה ו-DC כפול', _must, 'הרצאה 15'),

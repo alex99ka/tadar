@@ -197,7 +197,7 @@ class _DftViewState extends State<DftView> {
             picked: _picked,
             onPick: pick,
             axisLabel: (v) => piLabel(v / 2),
-            valueLabel: (v) => piLabel(v / 2),
+            valueLabel: (v) => angleLabel(v / 2 * pi),
             label: 'פאזת ה-DFT',
           ),
         ],
