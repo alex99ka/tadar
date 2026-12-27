@@ -36,7 +36,7 @@ double _five(double n, List<double> _) => n >= 0 && n < 5 ? 1 : 0;
 String _memorySay(List<double> k) => switch (k[0]) {
   0 => r'$a=0$: אין זיכרון. הפלט הוא הקלט.',
   < 0 => r'$a$ שלילי: הזיכרון מתהפך בכל צעד, והפלט מתנדנד.',
-  _ => 'גם אחרי שהקלט נגמר, הפלט דועך לאט. בכל צעד נשאר ממנו פי ${short(k[0])}.',
+  _ => 'גם אחרי שהקלט נגמר, הפלט דועך לאט. בכל צעד הוא נכפל ב-${short(k[0])}.',
 };
 
 const _missS = Sig([-1, 1, 2]);
@@ -58,6 +58,25 @@ const _exam25 = Diagram(
     Box('S'),
   ]),
   frame: 'R',
+);
+
+const memoryGraph = Graph(
+  [
+    Trace('x[n]', Role.input, _five, every: everyOne, faint: true),
+    Trace('y[n]', Role.output, _memory, every: everyOne),
+  ],
+  x: Ruler(0, 12, name: 'n'),
+  y: Ruler(-1, 4),
+  knobs: [Knob('a', -0.8, 0.8, 0.5, step: 0.1)],
+  say: _memorySay,
+);
+
+const decayGraph = Graph(
+  [Trace(r'\Delta[n]', Role.system, _power, every: everyOne)],
+  x: Ruler(-2, 10, name: 'n'),
+  y: Ruler(0, 3, step: 0.5),
+  knobs: [Knob('a', 0.5, 1.1, 0.7, step: 0.1)],
+  say: _powerSay,
 );
 
 const ch09 = Chapter('ט', 'מערכות', [
@@ -656,13 +675,7 @@ const ch09 = Chapter('ט', 'מערכות', [
       ], mark: Mark.theorem),
       LessonCard('מעריכית', [
         P(r'$\Delta[n]=a^nu[n]$. מזיזים את $a$ ומסתכלים אם הזנב נעלם:'),
-        Graph(
-          [Trace(r'\Delta[n]', Role.system, _power, every: everyOne)],
-          x: Ruler(-2, 10, name: 'n'),
-          y: Ruler(0, 3, step: 0.5),
-          knobs: [Knob('a', 0.5, 1.1, 0.7, step: 0.1)],
-          say: _powerSay,
-        ),
+        decayGraph,
         M(r'\sum_{k=0}^\infty|a|^k=\frac1{1-|a|}\qquad|a|<1'),
         P(r'היא סיבתית תמיד, בגלל $u[n]$. היא יציבה רק כש-$|a|<1$.'),
       ], mark: Mark.example),
@@ -1104,16 +1117,7 @@ const ch09 = Chapter('ט', 'מערכות', [
         P('במערכת רקורסיבית הפלט החדש בנוי מהפלט הקודם ומהקלט החדש:'),
         M(r'y[n]=a\,y[n-1]+x[n]'),
         P('כאן הקלט הוא חמש דגימות של 1, ואחריהן אפסים:'),
-        Graph(
-          [
-            Trace('x[n]', Role.input, _five, every: everyOne, faint: true),
-            Trace('y[n]', Role.output, _memory, every: everyOne),
-          ],
-          x: Ruler(0, 12, name: 'n'),
-          y: Ruler(-1, 4),
-          knobs: [Knob('a', -0.8, 0.8, 0.5, step: 0.1)],
-          say: _memorySay,
-        ),
+        memoryGraph,
         P('בנוסחה יש רק שני מחוברים, אבל הזיכרון אינסופי. לכן היא לא FIR.'),
       ]),
       LessonCard('2024 מועד ב, שאלה 1', [

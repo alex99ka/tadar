@@ -148,11 +148,15 @@ class _RichState extends State<Rich> {
     );
   }
 
+  /// "Low-Pass" stays in one piece: a word joiner after its hyphen.
+  static final _hyphen = RegExp(r'(?<=[A-Za-z])-(?=[A-Za-z])');
+  static String _whole(String s) => s.replaceAll(_hyphen, '-\u2060');
+
   static final _hertz = RegExp(r'\d[\d.,]* k?Hz');
 
   List<InlineSpan> _words(String text, TextStyle style) {
     text = text.replaceAllMapped(_hertz, (m) => ltr(m[0]!));
-    if (!widget.links) return [TextSpan(text: text, style: style)];
+    if (!widget.links) return [TextSpan(text: _whole(text), style: style)];
     final plum = Pens.of(context).plum;
     final out = <InlineSpan>[];
     var at = 0;
@@ -163,10 +167,10 @@ class _RichState extends State<Rich> {
       final tap = TapGestureRecognizer()..onTap = () => showTerm(context, term);
       _taps.add(tap);
       out
-        ..add(TextSpan(text: text.substring(at, from), style: style))
+        ..add(TextSpan(text: _whole(text.substring(at, from)), style: style))
         ..add(
           TextSpan(
-            text: m[2],
+            text: _whole(m[2]!),
             recognizer: tap,
             semanticsLabel: '${m[2]}, הגדרה',
             style: style.copyWith(
@@ -178,7 +182,7 @@ class _RichState extends State<Rich> {
         );
       at = m.end;
     }
-    return out..add(TextSpan(text: text.substring(at), style: style));
+    return out..add(TextSpan(text: _whole(text.substring(at)), style: style));
   }
 
   @override

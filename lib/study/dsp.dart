@@ -111,7 +111,7 @@ String fracLabel(double v) =>
 
 String piTex(double m) {
   final part = _piPart(m);
-  if (part == null) return '${m.toStringAsFixed(2)}\\pi';
+  if (part == null) return '${short(m).replaceAll('\u2212', '-')}\\pi';
   final (n, d) = part;
   if (n == 0) return '0';
   final top = '${n.abs() == 1 ? '' : n.abs()}\\pi';

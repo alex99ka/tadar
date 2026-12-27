@@ -49,6 +49,67 @@ String _cyclesSay(List<double> k) =>
 double _lifted(double t, List<double> k) => k[0] + sin(2 * pi * t);
 double _level(double t, List<double> k) => k[0];
 
+const samplingGraph = Graph(
+  [
+    Trace('x(t)', Role.input, _smooth, faint: true),
+    Trace('x[n]', Role.output, _smoothAt, every: _ts),
+  ],
+  x: Ruler(0, 8, name: 't'),
+  y: Ruler(0, 4),
+  knobs: [Knob('T_s', 0.25, 2, 1, step: 0.25)],
+  say: _tsSays,
+);
+
+const aliasGraph = Graph(
+  [
+    Trace('', Role.input, _true, faint: true),
+    Trace('', Role.system, _seen),
+    Trace('x[n]', Role.output, _true, every: _fsGap),
+  ],
+  x: Ruler(0, 2, step: 0.25, name: 't'),
+  y: Ruler(-1, 1, step: 0.5),
+  knobs: [Knob('f', 1, 8, 5), Knob('f_s', 2, 20, 6)],
+  say: _aliasSays,
+);
+
+const waveGraph = Graph(
+  [Trace('x(t)', Role.input, _wave)],
+  x: Ruler(-1, 2, step: 0.25, name: 't'),
+  y: Ruler(-3, 3),
+  knobs: [
+    Knob('a', 0.5, 3, 2, step: 0.5),
+    Knob('f', 0.5, 4, 1, step: 0.5),
+    Knob(r'\varphi', -1, 1, 0, step: 0.25, pi: true),
+  ],
+  say: _waveSays,
+);
+
+const phaseGraph = Graph(
+  [
+    Trace(r'\sin(2\pi ft)', Role.input, _plain, faint: true),
+    Trace(r'\sin(2\pi ft+\varphi)', Role.output, _shifted),
+  ],
+  x: Ruler(-1, 1, step: 0.25, name: 't'),
+  y: Ruler(-1, 1, step: 0.5),
+  knobs: [Knob('f', 0.5, 3, 1, step: 0.5), Knob(r'\varphi', -1, 1, 0.25, step: 0.25, pi: true)],
+  say: _shiftSays,
+);
+
+const frequencyGraph = Graph(
+  [Trace(r'\sin(2\pi ft)', Role.input, _cycles)],
+  x: Ruler(0, 2, step: 0.25, name: 't'),
+  y: Ruler(-1, 1, step: 0.5),
+  knobs: [Knob('f', 1, 5, 2)],
+  say: _cyclesSay,
+);
+
+const dcGraph = Graph(
+  [Trace(r'a_0+\sin(2\pi t)', Role.input, _lifted), Trace('a_0', Role.system, _level, faint: true)],
+  x: Ruler(0, 3, step: 0.5, name: 't'),
+  y: Ruler(-3, 3),
+  knobs: [Knob('a_0', -2, 2, 1, step: 0.5)],
+);
+
 const ch02 = Chapter('ב', 'אותות ודגימה', [
   Lesson(
     8,
@@ -66,16 +127,7 @@ const ch02 = Chapter('ב', 'אותות ודגימה', [
       LessonCard('דגימה', [
         P(r'מחשב לא יכול לשמור אינסוף ערכים, ולכן מודדים כל $T_s$ שניות ושומרים רק את המדידות:'),
         M(r'x[n]=x(nT_s)'),
-        Graph(
-          [
-            Trace('x(t)', Role.input, _smooth, faint: true),
-            Trace('x[n]', Role.output, _smoothAt, every: _ts),
-          ],
-          x: Ruler(0, 8, name: 't'),
-          y: Ruler(0, 4),
-          knobs: [Knob('T_s', 0.25, 2, 1, step: 0.25)],
-          say: _tsSays,
-        ),
+        samplingGraph,
         P(
           r'$x[n]$ הוא **אות בדיד**. הוא מוגדר רק ל-$n$ שלם, וכותבים אותו עם סוגריים מרובעים. אין משמעות ל-$x[2.5]$.',
         ),
@@ -208,17 +260,7 @@ const ch02 = Chapter('ב', 'אותות ודגימה', [
         P(
           r'הכחול הוא האות האמיתי, ב-$f$ הרץ. הכתום הוא האות הכי איטי שמתאים לאותן דגימות, ואותו נשחזר:',
         ),
-        Graph(
-          [
-            Trace('', Role.input, _true, faint: true),
-            Trace('', Role.system, _seen),
-            Trace('x[n]', Role.output, _true, every: _fsGap),
-          ],
-          x: Ruler(0, 2, step: 0.25, name: 't'),
-          y: Ruler(-1, 1, step: 0.5),
-          knobs: [Knob('f', 1, 8, 5), Knob('f_s', 2, 20, 6)],
-          say: _aliasSays,
-        ),
+        aliasGraph,
         P(
           'כל עוד הקצב גבוה מספיק שני הקווים מתלכדים. ברגע שהוא יורד מתחת לסף, תדר גבוה מתחזה לתדר נמוך. זו **תופעת ההתחזות**, או קיפול (aliasing).',
         ),
@@ -324,17 +366,7 @@ const ch02 = Chapter('ב', 'אותות ודגימה', [
         ),
       ], mark: Mark.definition),
       LessonCard('שלושה כפתורים', [
-        Graph(
-          [Trace('x(t)', Role.input, _wave)],
-          x: Ruler(-1, 2, step: 0.25, name: 't'),
-          y: Ruler(-3, 3),
-          knobs: [
-            Knob('a', 0.5, 3, 2, step: 0.5),
-            Knob('f', 0.5, 4, 1, step: 0.5),
-            Knob(r'\varphi', -1, 1, 0, step: 0.25, pi: true),
-          ],
-          say: _waveSays,
-        ),
+        waveGraph,
         P(r'$a$ מותח לגובה, $f$ דוחס לרוחב, ו-$\varphi$ מזיז הצידה.'),
       ]),
       LessonCard(r'לקרוא את $3\sin(2t)$', [
@@ -480,19 +512,7 @@ const ch02 = Chapter('ב', 'אותות ודגימה', [
         P(r'$\sin(2\pi ft+\varphi)$ חוצה את האפס בעלייה כאשר הביטוי בפנים הוא 0:'),
         M(r'2\pi ft_0+\varphi=0\ \Rightarrow\ t_0=-\frac\varphi{2\pi f}'),
         P(r'**פאזה חיובית מזיזה שמאלה.** שיעור ההזזה הוא $\frac{|\varphi|}{2\pi f}$.'),
-        Graph(
-          [
-            Trace(r'\sin(2\pi ft)', Role.input, _plain, faint: true),
-            Trace(r'\sin(2\pi ft+\varphi)', Role.output, _shifted),
-          ],
-          x: Ruler(-1, 1, step: 0.25, name: 't'),
-          y: Ruler(-1, 1, step: 0.5),
-          knobs: [
-            Knob('f', 0.5, 3, 1, step: 0.5),
-            Knob(r'\varphi', -1, 1, 0.25, step: 0.25, pi: true),
-          ],
-          say: _shiftSays,
-        ),
+        phaseGraph,
         P('כדאי לקבוע פאזה ולהגביר תדר: אותה פאזה היא פחות זמן כשהגל מהיר יותר.'),
       ], mark: Mark.theorem),
       LessonCard('הדוגמה מההרצאה', [
@@ -524,13 +544,7 @@ const ch02 = Chapter('ב', 'אותות ודגימה', [
         P(
           r'במטלה ביקשו לצייר את $\sin4\pi t$, $\sin8\pi t$ ו-$\sin10\pi t$ בקטע $[0,2]$. התדרים הם 2, 4 ו-5:',
         ),
-        Graph(
-          [Trace(r'\sin(2\pi ft)', Role.input, _cycles)],
-          x: Ruler(0, 2, step: 0.25, name: 't'),
-          y: Ruler(-1, 1, step: 0.5),
-          knobs: [Knob('f', 1, 5, 2)],
-          say: _cyclesSay,
-        ),
+        frequencyGraph,
         P(
           r'קודם סופרים מחזורים בקטע: $f$ כפול אורך הקטע. אחר כך מסמנים את החיתוכים, ורק אז מציירים.',
         ),
@@ -622,15 +636,7 @@ const ch02 = Chapter('ב', 'אותות ודגימה', [
         P(r'אם הקבוע שלילי, האמפליטודה היא הערך המוחלט והפאזה היא $\pi$.'),
       ], mark: Mark.definition),
       LessonCard('DC מרים את כל הגל', [
-        Graph(
-          [
-            Trace(r'a_0+\sin(2\pi t)', Role.input, _lifted),
-            Trace('a_0', Role.system, _level, faint: true),
-          ],
-          x: Ruler(0, 3, step: 0.5, name: 't'),
-          y: Ruler(-3, 3),
-          knobs: [Knob('a_0', -2, 2, 1, step: 0.5)],
-        ),
+        dcGraph,
         P(
           'הוספת קבוע לא משנה את התנודה, רק את הגובה שסביבו היא קורית. הגובה הזה הוא הממוצע של האות, וזה מה שה-DFT ימדוד בתדר 0.',
         ),

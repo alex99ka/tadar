@@ -78,6 +78,7 @@ Future<void> snap(WidgetTester t, String name) async {
   }
   await t.pump();
   expect(find.textContaining('⚠'), findsNothing, reason: '$name: a formula did not parse');
+  expect(find.textContaining(r'$'), findsNothing, reason: '$name: a formula shown as text');
   await t.runAsync(() async {
     final box = _root.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final png = await (await box.toImage(pixelRatio: 2)).toByteData(format: ui.ImageByteFormat.png);
@@ -106,6 +107,26 @@ void shots(Brightness b) {
       }
       await show(t, TermPage(termById('convolution')), b);
       await snap(t, '${b.name}_term');
+    });
+
+    for (var part = 0; part < 3; part++) {
+      testWidgets('concept drawings $part (${b.name})', (t) async {
+        for (final (i, term) in terms.indexed) {
+          if (i % 3 != part) continue;
+          await show(t, TermPage(term, key: UniqueKey()), b, size: const Size(360, 1000));
+          await snap(t, '${b.name}_term_${term.id}');
+          showTerm(t.element(find.byType(TermPage)), term).ignore();
+          await t.pumpAndSettle();
+          await snap(t, '${b.name}_peek_${term.id}');
+          Navigator.pop(t.element(find.byType(TermPage)));
+          await t.pumpAndSettle();
+        }
+      });
+    }
+
+    testWidgets('the whole list of concepts (${b.name})', (t) async {
+      await show(t, const Scaffold(body: GlossaryPage()), b, size: const Size(360, 7000));
+      await snap(t, '${b.name}_terms_all');
     });
 
     testWidgets('a chapter quiz, questions that wait (${b.name})', (t) async {

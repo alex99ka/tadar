@@ -34,7 +34,8 @@ class BlockView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               MathLine(tex),
-              if (note != null) Text(note, style: noteText(pens, size: 15, color: pens.muted)),
+              if (note != null)
+                Rich(note, links: false, style: noteText(pens, size: 15, color: pens.muted)),
             ],
           ),
         ),
@@ -113,7 +114,11 @@ class _StemsViewState extends State<StemsView> {
         if (widget.block.caption != null)
           Padding(
             padding: noteSide,
-            child: Text(widget.block.caption!, style: noteText(pens, size: 15, color: pens.muted)),
+            child: Rich(
+              widget.block.caption!,
+              links: false,
+              style: noteText(pens, size: 15, color: pens.muted),
+            ),
           ),
       ],
     );
@@ -262,8 +267,9 @@ class ShotView extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsetsDirectional.only(start: margin, end: 8, top: 10),
-            child: Text(
+            child: Rich(
               [?shot.caption, shot.source].join('. '),
+              links: false,
               style: noteText(pens, size: 15, color: pens.muted),
             ),
           ),

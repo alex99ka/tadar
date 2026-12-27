@@ -8,8 +8,9 @@ import 'ch06_fourier.dart';
 import 'ch07_dft.dart';
 import 'ch08_leakage.dart';
 import 'ch09_systems.dart';
+import 'ch10_response.dart';
 
-const _must = Weight.must, _bg = Weight.background;
+const _bg = Weight.background;
 
 /// The whole course in study order. Lessons without cards are still being
 /// written and show as such.
@@ -29,15 +30,7 @@ const course = <Chapter>[
   ch07,
   ch08,
   ch09,
-  Chapter('י', 'תגובת תדר', [
-    Lesson(59, 'קוסינוס נכנס, קוסינוס יוצא', _must, 'הרצאה 21'),
-    Lesson(60, 'תגובת התדר, אמפליטודה ופאזה', _must, 'הרצאות 22–23'),
-    Lesson(61, 'השהיה וקיפול תדר', _must, 'הרצאה 22'),
-    Lesson(62, 'ממוצע וקפיצת הפאזה', _must, 'הרצאה 23'),
-    Lesson(63, 'הפרש וארבעת המסננים', _must, 'הרצאה 23'),
-    Lesson(64, 'המסנן שחזר בשלושה מבחנים', _must, 'מבחנים 2025 ב, 2026 א, 2026 ב'),
-    Lesson(65, 'ממוצע נע ומעבר בין הצגות', _must, 'הרצאה 23, מבחנים 2024 ב, 2025 א'),
-  ]),
+  ch10,
   Chapter('יא', 'Python', [
     Lesson(66, 'אותות וקונבולוציה בקוד', _bg, 'מטלות 1–3'),
     Lesson(67, 'DFT וגרפים בקוד', _bg, 'מטלות 1, 4'),

@@ -90,6 +90,54 @@ double _sawPartial(double t, List<double> k) {
 
 const _wideTime = Ruler(-0.75, 1.25, step: 0.25, name: 't');
 
+const mixGraph = Graph(
+  [Trace('x(t)', Role.input, _lecture9)],
+  x: Ruler(0, 2, step: 0.25, name: 't'),
+  y: Ruler(-1, 2, step: 0.5),
+);
+
+const spectrumGraph = Graph(
+  [Trace(r'a_k', Role.input, _amp9, every: everyOne)],
+  x: Ruler(0, 4, name: 'f'),
+  y: Ruler(0, 1, step: 0.25),
+);
+
+const squareGraph = Graph(
+  [Trace('x(t)', Role.input, _square)],
+  x: _wideTime,
+  y: Ruler(0, 1, step: 0.5),
+);
+
+const squareLines = Graph(
+  [Trace('a_k', Role.input, _squareAmp, every: everyOne)],
+  x: Ruler(0, 9, name: 'f'),
+  y: Ruler(0, 0.75, step: 0.25),
+);
+
+const fourierGraph = Graph(
+  [Trace('x(t)', Role.input, _square, faint: true), Trace('x_M(t)', Role.output, _partial)],
+  x: _wideTime,
+  y: Ruler(-0.25, 1.25, step: 0.25),
+  knobs: [Knob('M', 0, 20, 1)],
+  say: _partialSay,
+);
+
+const gibbsGraph = Graph(
+  [Trace('x(t)', Role.input, _square, faint: true), Trace('x_M(t)', Role.output, _partial)],
+  x: Ruler(0, 0.4, step: 0.05, name: 't'),
+  y: Ruler(-0.25, 1.25, step: 0.25),
+  knobs: [Knob('M', 1, 40, 5)],
+  say: _gibbsSay,
+);
+
+const clippingGraph = Graph(
+  [Trace('x(t)', Role.input, _raised, faint: true), Trace('y(t)', Role.output, _clipped)],
+  x: Ruler(0, 2, step: 0.25, name: 't'),
+  y: Ruler(-2, 2),
+  knobs: [Knob('a_0', -1, 1, 0.5, step: 0.1)],
+  say: _clippedSay,
+);
+
 const ch06 = Chapter('ו', 'טור פורייה', [
   Lesson(
     28,
@@ -270,11 +318,7 @@ const ch06 = Chapter('ו', 'טור פורייה', [
       ], mark: Mark.theorem),
       LessonCard('הדוגמה מההרצאה', [
         M(r'x(t)=\sin^3(2\pi t)+\cos^2(3\pi t)'),
-        Graph(
-          [Trace('x(t)', Role.input, _lecture9)],
-          x: Ruler(0, 2, step: 0.25, name: 't'),
-          y: Ruler(-1, 2, step: 0.5),
-        ),
+        mixGraph,
         Steps([
           Step(
             r'הסינוס בשלישית. במכנה $(2j)^3=-8j$, ולכן מכפילים ב-$\frac1{-8j}=\frac j8$:',
@@ -344,7 +388,7 @@ const ch06 = Chapter('ו', 'טור פורייה', [
             Dot(0.5, -1, r'\tfrac12-j', Role.output, true, true, true),
           ],
         ),
-        M(r'\big|\tfrac12-j\big|=\tfrac{\sqrt5}2\qquad\mathrm{Arg}\big(\tfrac12-j\big)=-\arctan2'),
+        M(r'|\tfrac12-j|=\tfrac{\sqrt5}2\qquad\mathrm{Arg}\big(\tfrac12-j\big)=-\arctan2'),
         M(r'\tfrac12+\tfrac{\sqrt5}2\cos(\pi t-\arctan2)'),
       ], mark: Mark.exercise),
     ],
@@ -601,11 +645,7 @@ const ch06 = Chapter('ו', 'טור פורייה', [
         P(
           r'כך נראה הספקטרום של $\sin^3(2\pi t)+\cos^2(3\pi t)$ מהשיעור הקודם. למעלה האמפליטודות, למטה הפאזות:',
         ),
-        Graph(
-          [Trace(r'a_k', Role.input, _amp9, every: everyOne)],
-          x: Ruler(0, 4, name: 'f'),
-          y: Ruler(0, 1, step: 0.25),
-        ),
+        spectrumGraph,
         Graph(
           [Trace(r'\varphi_k', Role.input, _phase9, every: everyOne)],
           x: Ruler(0, 4, name: 'f'),
@@ -631,7 +671,7 @@ const ch06 = Chapter('ו', 'טור פורייה', [
         ),
       ]),
       LessonCard('הגל הריבועי', [
-        Graph([Trace('x(t)', Role.input, _square)], x: _wideTime, y: Ruler(0, 1, step: 0.5)),
+        squareGraph,
         P(r'המחזור הוא $T=1$. הפיתוח שלו, בלי הוכחה:'),
         M(r'x(t)=\tfrac12+\sum_{k=1}^{\infty}\frac{2(-1)^{k-1}}{(2k-1)\pi}\cos(2\pi(2k-1)t)'),
         M(
@@ -647,11 +687,7 @@ const ch06 = Chapter('ו', 'טור פורייה', [
         P(r'לפי המשפט $a_k>0$, ולכן המינוס עובר לפאזה:'),
         M(r'-\tfrac2{3\pi}\cos(6\pi t)=\tfrac2{3\pi}\cos(6\pi t+\pi)'),
         P('כך נראה ספקטרום האמפליטודה שלו:'),
-        Graph(
-          [Trace('a_k', Role.input, _squareAmp, every: everyOne)],
-          x: Ruler(0, 9, name: 'f'),
-          y: Ruler(0, 0.75, step: 0.25),
-        ),
+        squareLines,
       ], mark: Mark.tip),
       LessonCard('מנוסחה לספקטרום', [
         P(r'לכתוב את הספקטרום של $3-2\cos(4\pi t)+\sin(10\pi t)$.'),
@@ -733,13 +769,7 @@ const ch06 = Chapter('ו', 'טור פורייה', [
     cards: [
       LessonCard('לבנות ריבוע מגלים', [
         P('הסכומים החלקיים של הגל הריבועי. בכל צעד מוסיפים עוד גל אחד:'),
-        Graph(
-          [Trace('x(t)', Role.input, _square, faint: true), Trace('x_M(t)', Role.output, _partial)],
-          x: _wideTime,
-          y: Ruler(-0.25, 1.25, step: 0.25),
-          knobs: [Knob('M', 0, 20, 1)],
-          say: _partialSay,
-        ),
+        fourierGraph,
         P('הצורה מתקרבת לריבוע, אבל ליד הקפיצות משהו מסרב להסתדר.'),
       ]),
       LessonCard('לאן הטור מתכנס', [
@@ -754,13 +784,7 @@ const ch06 = Chapter('ו', 'טור פורייה', [
       ], mark: Mark.theorem),
       LessonCard('תופעת גיבס', [
         P('מתקרבים לקפיצה. ככל שמוסיפים גלים, הזיז מתקרב אל הקפיצה, אבל לא נעשה נמוך יותר:'),
-        Graph(
-          [Trace('x(t)', Role.input, _square, faint: true), Trace('x_M(t)', Role.output, _partial)],
-          x: Ruler(0, 0.4, step: 0.05, name: 't'),
-          y: Ruler(-0.25, 1.25, step: 0.25),
-          knobs: [Knob('M', 1, 40, 5)],
-          say: _gibbsSay,
-        ),
+        gibbsGraph,
         P('הזיז נשאר בערך 9 אחוזים מגובה הקפיצה. לזה קוראים **תופעת גיבס**.'),
         Shot('l10_gibbs', 'הרצאה 10, עמוד 1'),
       ], mark: Mark.definition),
@@ -916,13 +940,7 @@ const ch06 = Chapter('ו', 'טור פורייה', [
       LessonCard('היסט DC וקיטום', [
         P('במערכות שמע רכיב DC הוא מטרד. אם הוא לא 0 אומרים שיש לאות **היסט DC**.'),
         P(r'מערכת שמקבלת רק ערכים בין $-1$ ל-1 חותכת כל מה שמעבר. זה **קיטום**. מזיזים את ההיסט:'),
-        Graph(
-          [Trace('x(t)', Role.input, _raised, faint: true), Trace('y(t)', Role.output, _clipped)],
-          x: Ruler(0, 2, step: 0.25, name: 't'),
-          y: Ruler(-2, 2),
-          knobs: [Knob('a_0', -1, 1, 0.5, step: 0.1)],
-          say: _clippedSay,
-        ),
+        clippingGraph,
         P(
           r'הפתרון: להחסיר מהאות את $a_0$. זה אפשרי כשכל האות שמור מראש. בזמן אמת הממוצע עוד לא ידוע.',
         ),

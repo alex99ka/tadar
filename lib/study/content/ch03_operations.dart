@@ -63,6 +63,42 @@ double _decay(double n, List<double> k) => n < 0 ? 0 : pow(k[0], n).toDouble();
 String _decaySays(List<double> k) =>
     '\$E_x=\\frac1{1-q^2}\\approx${short(1 / (1 - k[0] * k[0]))}\$';
 
+const shiftGraph = Graph(
+  [
+    Trace('x[n]', Role.input, _ghost, every: everyOne, faint: true),
+    Trace(r'\hat x_a[n]', Role.output, _moved, every: everyOne),
+  ],
+  x: Ruler(-4, 7, name: 'n'),
+  y: Ruler(0, 3),
+  knobs: [Knob('a', -4, 4, 2)],
+  say: _movedSays,
+);
+
+const stepGraph = Graph(
+  [Trace('u[n]', Role.input, _step, every: everyOne)],
+  x: Ruler(-4, 7, name: 'n'),
+  y: Ruler(0, 1),
+);
+
+const windowGraph = Graph(
+  [Trace(r'\mathrm{rect}_a^b[n]', Role.output, _box, every: everyOne)],
+  x: Ruler(-4, 7, name: 'n'),
+  y: Ruler(0, 1),
+  knobs: [Knob('a', -4, 6, -1), Knob('b', -4, 6, 3)],
+  say: _boxSays,
+);
+
+const geometricGraph = Graph(
+  [
+    Trace(r'\sum_{k=0}^nq^k', Role.output, _partial, every: everyOne),
+    Trace(r'\tfrac1{1-q}', Role.system, _limit, faint: true),
+  ],
+  x: Ruler(0, 10, name: 'n'),
+  y: Ruler(0, 5),
+  knobs: [Knob('q', -0.9, 0.8, 0.5, step: 0.1)],
+  say: _partialSays,
+);
+
 const ch03 = Chapter('ג', 'פעולות על אותות', [
   Lesson(
     13,
@@ -216,16 +252,7 @@ const ch03 = Chapter('ג', 'פעולות על אותות', [
         P(
           r'הכובע הוא הסימון של הקורס. $a$ חיובי מזיז **ימינה**, כלומר מאחר את האות. $a$ שלילי מזיז שמאלה.',
         ),
-        Graph(
-          [
-            Trace('x[n]', Role.input, _ghost, every: everyOne, faint: true),
-            Trace(r'\hat x_a[n]', Role.output, _moved, every: everyOne),
-          ],
-          x: Ruler(-4, 7, name: 'n'),
-          y: Ruler(0, 3),
-          knobs: [Knob('a', -4, 4, 2)],
-          say: _movedSays,
-        ),
+        shiftGraph,
         P(r'למה ימינה, אם יש מינוס? כי $x[0]$ מופיע עכשיו כאשר $n-a=0$, כלומר ב-$n=a$.'),
       ], mark: Mark.definition),
       LessonCard(r'הדוגמה $\min\{3,n^2\}$', [
@@ -373,11 +400,7 @@ const ch03 = Chapter('ג', 'פעולות על אותות', [
       LessonCard('מדרגת יחידה', [
         M(r'u[n]=\begin{cases}1&n\ge0\\0&n<0\end{cases}'),
         P(r'כבוי עד רגע 0, ומשם דולק לתמיד. **ב-$n=0$ הוא כבר 1.**'),
-        Graph(
-          [Trace('u[n]', Role.input, _step, every: everyOne)],
-          x: Ruler(-4, 7, name: 'n'),
-          y: Ruler(0, 1),
-        ),
+        stepGraph,
         P(r'$\hat u_a[n]=u[n-a]$ נדלק ב-$n=a$.'),
         Shot('l04_step', 'הרצאה 4, עמוד 2'),
       ], mark: Mark.definition),
@@ -385,13 +408,7 @@ const ch03 = Chapter('ג', 'פעולות על אותות', [
         M(r'\mathrm{rect}_a^b[n]=\begin{cases}1&a\le n\le b\\0&n<a,\ n>b\end{cases}'),
         P(r'1 בקטע $[a,b]$ ו-0 מחוצה לו. יש בו $b-a+1$ דגימות.'),
         P('נדלק במדרגה אחת וכבה במדרגה שנייה:'),
-        Graph(
-          [Trace(r'\mathrm{rect}_a^b[n]', Role.output, _box, every: everyOne)],
-          x: Ruler(-4, 7, name: 'n'),
-          y: Ruler(0, 1),
-          knobs: [Knob('a', -4, 6, -1), Knob('b', -4, 6, 3)],
-          say: _boxSays,
-        ),
+        windowGraph,
       ], mark: Mark.definition),
       LessonCard(r'למה $b+1$ ולא $b$', [
         M(r'\mathrm{rect}_a^b=\hat u_a-\hat u_{b+1}'),
@@ -651,16 +668,7 @@ const ch03 = Chapter('ג', 'פעולות על אותות', [
       LessonCard('טור הנדסי', [
         M(r'\sum_{k=m}^{\infty}q^k=\frac{q^m}{1-q}\qquad|q|<1'),
         P('**האיבר הראשון, חלקי אחד פחות המנה.** עובד מכל נקודת התחלה.'),
-        Graph(
-          [
-            Trace(r'\sum_{k=0}^nq^k', Role.output, _partial, every: everyOne),
-            Trace(r'\tfrac1{1-q}', Role.system, _limit, faint: true),
-          ],
-          x: Ruler(0, 10, name: 'n'),
-          y: Ruler(0, 5),
-          knobs: [Knob('q', -0.9, 0.8, 0.5, step: 0.1)],
-          say: _partialSays,
-        ),
+        geometricGraph,
         P('ובסכום סופי, כמו בשורשי היחידה, החזקה במונה היא מספר האיברים:'),
         M(r'\sum_{k=0}^{m}q^k=\frac{1-q^{m+1}}{1-q}'),
       ], mark: Mark.theorem),

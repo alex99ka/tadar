@@ -123,6 +123,28 @@ String _hammedSay(List<double> k) => _whole(1.5 * k[0])
 
 const _phase = Ruler(-1, 1, step: 0.5, pi: true);
 
+const leakGraph = Graph(
+  [Trace(r'|\mathcal F_x(f)|', Role.input, _leak, every: _byPeriods)],
+  x: Ruler(0, 5, step: 0.5, name: 'f'),
+  y: Ruler(0, 2, step: 0.5),
+  knobs: [Knob('L', 1, 4, 1.5, step: 0.25)],
+  say: _leakSay,
+);
+
+const sinqGraph = Graph(
+  [Trace(r'|\mathrm{sinq}_N(t)|', Role.system, _sinq)],
+  x: Ruler(-3, 3, pi: true, name: 't'),
+  y: Ruler(0, 8),
+  knobs: [Knob('N', 2, 8, 5)],
+  say: _sinqSay,
+);
+
+const hammingGraph = Graph(
+  [Trace('w', Role.system, _window), Trace(r'w\cdot x', Role.output, _windowed)],
+  x: Ruler(0, 2, step: 0.25, name: 't'),
+  y: Ruler(-2, 2),
+);
+
 const ch08 = Chapter('ח', 'תדרים וזליגה', [
   Lesson(
     44,
@@ -591,13 +613,7 @@ const ch08 = Chapter('ח', 'תדרים וזליגה', [
         P(
           r'$x(t)=2\cos(3\pi t)$ הוא גל של 1.5 Hz בגובה 2. דוגמים אותו ב-50 נקודות, ומזיזים את אורך הקטע:',
         ),
-        Graph(
-          [Trace(r'|\mathcal F_x(f)|', Role.input, _leak, every: _byPeriods)],
-          x: Ruler(0, 5, step: 0.5, name: 'f'),
-          y: Ruler(0, 2, step: 0.5),
-          knobs: [Knob('L', 1, 4, 1.5, step: 0.25)],
-          say: _leakSay,
-        ),
+        leakGraph,
         P(r'רק ב-$L=2$ וב-$L=4$ מקבלים את מה שציפינו לו. האות הוא תמיד אותו אות.'),
       ]),
       LessonCard('זליגה ספקטרלית', [
@@ -791,13 +807,7 @@ const ch08 = Chapter('ח', 'תדרים וזליגה', [
       LessonCard('הפונקציה sinq', [
         P(r'שני הגדלים הם אותה פונקציה, $|A|=|\mathrm{sinq}_N(\pi(fL-k))|$:'),
         M(r'\mathrm{sinq}_N(t)=\frac{\sin t}{\sin\frac tN}'),
-        Graph(
-          [Trace(r'|\mathrm{sinq}_N(t)|', Role.system, _sinq)],
-          x: Ruler(-3, 3, pi: true, name: 't'),
-          y: Ruler(0, 8),
-          knobs: [Knob('N', 2, 8, 5)],
-          say: _sinqSay,
-        ),
+        sinqGraph,
         P(r'הגבעה באמצע נקראת **האונה הראשית**: מ-$-\pi$ עד $\pi$, בגובה $N$.'),
         Shot('l17_sinq', 'הרצאה 17, עמוד 2'),
       ], mark: Mark.definition),
@@ -1061,11 +1071,7 @@ const ch08 = Chapter('ח', 'תדרים וזליגה', [
       LessonCard('שיטה 3: חלון המינג', [
         P(r'לפני ה-DFT כופלים את הדגימות באות שמנמיך את הקצוות:'),
         M(r'w[n]=0.54-0.46\cos\Big(\frac{2\pi n}{N-1}\Big)'),
-        Graph(
-          [Trace('w', Role.system, _window), Trace(r'w\cdot x', Role.output, _windowed)],
-          x: Ruler(0, 2, step: 0.25, name: 't'),
-          y: Ruler(-2, 2),
-        ),
+        hammingGraph,
         P('בקצוות החלון הוא 0.08, ובאמצע 1. המכפלה מתחילה ונגמרת כמעט ב-0.'),
         P(r'השיטה נקראת **windowing**, והאות $w$ הוא חלון המינג (Hamming).'),
       ], mark: Mark.definition),

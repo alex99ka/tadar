@@ -24,8 +24,18 @@ Future<void> showTerm(BuildContext context, Term term) {
           children: [
             Highlight(child: Text(term.name, style: noteTitle(pens, 24))),
             const SizedBox(height: 8),
-            Rich(term.short, skip: term),
-            if (term.tex != null) MathLine(term.tex!),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Rich(term.short, skip: term),
+                    BlockView(term.example, skip: term),
+                    if (term.tex != null) MathLine(term.tex!),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
@@ -68,6 +78,7 @@ class TermPage extends StatelessWidget {
             padding: noteSide.add(const EdgeInsets.only(bottom: 10)),
             child: Rich(term.short, skip: term),
           ),
+          BlockView(term.example, skip: term),
           if (term.tex != null) Padding(padding: noteSide, child: MathLine(term.tex!)),
           for (final b in term.full) BlockView(b, skip: term),
           const SizedBox(height: square),
@@ -163,12 +174,7 @@ class _GlossaryPageState extends State<GlossaryPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(t.name, style: noteText(pens, size: 18, weight: FontWeight.w700)),
-                Text(
-                  t.short,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: noteText(pens, size: 16, color: pens.muted),
-                ),
+                Rich(t.short, links: false, style: noteText(pens, size: 16, color: pens.muted)),
                 const SizedBox(height: square),
               ],
             ),

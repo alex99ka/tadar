@@ -371,6 +371,7 @@ class Term {
     required this.forms,
     required this.short,
     this.tex,
+    required this.example,
     this.full = const [],
     required this.lesson,
   });
@@ -384,6 +385,9 @@ class Term {
   /// One or two sentences for the popup.
   final String short;
   final String? tex;
+
+  /// What it looks like: a drawing, or a small worked example.
+  final Block example;
   final List<Block> full;
 
   /// The lesson that teaches it.

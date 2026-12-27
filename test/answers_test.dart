@@ -950,6 +950,195 @@ void main() {
     ]);
   });
 
+  test('chapter י', () {
+    /// From the definition, apart from the app's own code.
+    C H(Sig d, double f) =>
+        [for (final (i, v) in d.v.indexed) c(v) * e(-2 * pi * f * (d.start + i))]
+            .reduce((a, b) => a + b);
+    num run(Sig d, num Function(int) x, int n) =>
+        _sum((k) => d[k] * x(n - k), d.start, d.start + d.v.length);
+    num Function(int) tone(double f, [num a = 1, num p = 0]) =>
+        (n) => a * cos(2 * pi * f * n + p);
+    bool same(num Function(int) a, num Function(int) b) =>
+        [for (var n = -9; n < 14; n++) (a(n) - b(n)).abs() < 1e-9].every((ok) => ok);
+    num Function(int) says(String o) =>
+        (n) => texValue(_bare(o), vars: {'n': c(n)}).re;
+    C at(String tex, double f) => texValue(_bare(tex), vars: {'f': c(f)});
+    const grid = [0.03, 0.11, 0.2, 0.24, 0.26, 0.31, 0.35, 0.42, 0.49];
+    void spectrum(String id, Sig d) => _only(id, (o) => grid.every((f) => at(o, f).near(H(d, f))));
+    double angle(Sig d, double f) => H(d, f).angle;
+
+    const mean = Sig([0.5, 0.5]), diff = Sig([0.5, -0.5]);
+    const plus = Sig([0.5, 0, 0.5]), minus = Sig([0.5, 0, -0.5]);
+    const ones = Sig([1, 1, 1]), third = Sig([1 / 3, 1 / 3, 1 / 3]);
+    Sig delay(int k) => Sig(const [1], k);
+
+    // Only frequency 0.2 can come out of 0.2: the others are some a·cos(0.4πn+φ).
+    _only('cr-same', (o) {
+      final y = says(o);
+      final s = [for (var n = 0; n < 60; n++) c(y(n)) * e(-0.4 * pi * n)].reduce((a, b) => a + b);
+      return !same(y, tone(0.2, s.abs / 30, s.abs < 1e-9 ? 0 : s.angle));
+    });
+    value('cr-delay', c(angle(delay(1), 1 / 4)));
+    value('cr-wrap', c(angle(delay(3), 1 / 4)));
+    words('cr-minus', r'$2$ ו-$\pi$');
+    expect(H(const Sig([-2]), 0.2).near(c(-2)), isTrue);
+    expect([c(-2).abs, c(-2).angle], [2, pi]);
+    value('cr-kill', c(run(const Sig([1, 1]), tone(0.5), 3)));
+    words('cr-why', 'כי אותות הם סכומים של קוסינוסים, והמערכת ליניארית');
+
+    spectrum('hf-read', const Sig([1, 0, -1]));
+    value('hf-zero', H(const Sig([1, 2, -1]), 0));
+    value('hf-half', H(const Sig([1, 2, -1]), 0.5));
+    _only(
+      'hf-out',
+      (o) => !o.contains('j') && same(says(o), tone(1 / 4, c(0, 2).abs, c(0, 2).angle)),
+    );
+    value('hf-phase', c(pi / 2 - pi / 3));
+    value('hf-abs', c(c(3, -4).abs));
+
+    // The frequency in [0, ½] whose samples are the same.
+    void folds(String id, double f) => _only(id, (o) {
+      final low = texValue(_bare(o)).re;
+      return low <= 0.5 && same(tone(f), tone(low));
+    });
+    folds('fold-first', 7 / 4);
+    folds('fold-omega', 1.3);
+    _only('fold-phase', (o) => same(says(o), tone(5 / 6, 1, pi / 4)));
+    value('dl-phase', c(angle(delay(2), 3 / 8)));
+    double jump(Sig d) => [
+      for (var f = 0.0005; f < 0.5; f += 0.001)
+        if ((angle(d, f + 0.001) - angle(d, f)).abs() > 1) f,
+    ].first;
+    _only('dl-jump', (o) => (texValue(_bare(o)).re - jump(delay(3))).abs() < 0.002);
+    words('dl-new', 'המערכת לא LTI');
+
+    value('av-c', c(H(mean, 1 / 4).abs));
+    value('av-theta', c(angle(mean, 1 / 3)));
+    spectrum('av-factor', const Sig([1, 0, 0, 1]));
+    value('av-negative', c((c(-0.2) * e(-0.8 * pi)).angle));
+    _only('av-zero', (o) => H(ones, texValue(_bare(o)).re).abs < 1e-9);
+    _only('av-out', (o) => same(says(o), (n) => run(mean, (k) => 4 + cos(pi * k), n)));
+
+    String kind(Sig d) {
+      final [a, b, z] = [
+        for (final f in [0.0, 0.25, 0.5]) H(d, f).abs,
+      ];
+      if (a < b && z < b) return 'Band-Pass';
+      if (a > b && z > b) return 'Band-Stop';
+      return a > z ? 'Low-Pass' : 'High-Pass';
+    }
+
+    words('ft-type', 'Band-Pass');
+    _only('ft-high', (o) => kind(texSeq(_bare(o))!) == 'High-Pass');
+    value('ft-theta', c(angle(diff, 1 / 4)));
+    value('ft-c', c(H(diff, 1 / 6).abs));
+    value('ft-ends', c(H(const Sig([1, -3, 2]), 0.5).abs));
+    words('ft-noise', 'Low-Pass');
+
+    value('ex-amp', c(H(plus, 1 / 3).abs));
+    value('ex-theta', c(angle(plus, 3 / 8)));
+    words('ex-plus', kind(plus));
+    words('ex-minus', kind(minus));
+    value('ex-minus-theta', c(angle(minus, 1 / 8)));
+    _only('ex-out', (o) => same(says(o), (n) => run(plus, (k) => 3 + cos(pi * k / 2), n)));
+    double firstZero(Sig d) => [
+      for (var i = 1; i <= 1200; i++)
+        if (H(d, i / 2400).abs < 1e-9) i / 2400,
+    ].first;
+    value('ex-four', c(firstZero(const Sig([0.5, 0, 0, 0, 0.5]))));
+
+    value('ma-cut', c(firstZero(Sig(List.filled(5, 1 / 5)))));
+    value('ma-half', c(H(third, 0.5).abs));
+    value('ma-series', c(0, 2) * c(1, -1));
+    _only('ma-delta', (o) {
+      final got = texSeq(_bare(o))!;
+      return grid.every((f) => H(got, f).near(at(r'2+e^{-2\pi fj}-e^{-6\pi fj}', f)));
+    });
+    _only('ma-cos', (o) {
+      final got = texSeq(_bare(o))!;
+      return grid.every((f) => H(got, f).near(c(cos(2 * pi * f))));
+    });
+    value('ma-inverse', c(1) / c(0, 2));
+    value('ma-omega', c(H(const Sig([0.5, 1, 0.5]), 1 / 4).abs));
+
+    // Every response printed in the lessons, against the definition.
+    for (final (d, tex) in [
+      (const Sig([2, 0, 0, -1]), r'2-e^{-6\pi fj}'),
+      (mean, r'\cos(\pi f)\,e^{-\pi fj}'),
+      (ones, r'e^{-2\pi fj}(1+2\cos(2\pi f))'),
+      (diff, r'j\sin(\pi f)\,e^{-\pi fj}'),
+      (diff, r'\sin(\pi f)\,e^{\pi(\frac12-f)j}'),
+      (plus, r'\cos(2\pi f)\,e^{-2\pi fj}'),
+      (minus, r'j\sin(2\pi f)\,e^{-2\pi fj}'),
+      (minus, r'\sin(2\pi f)\,e^{(\frac\pi2-2\pi f)j}'),
+      (third, r'\tfrac13\cdot\frac{1-e^{-6\pi fj}}{1-e^{-2\pi fj}}'),
+      (third, r'\tfrac13\cdot\frac{\sin(3\pi f)}{\sin(\pi f)}\,e^{-2\pi fj}'),
+      (const Sig([-0.5, 1, 0.5], -1), r'1-j\sin(2\pi f)'),
+      (const Sig([-0.5, 1, 0.5], -1), r'1-\tfrac12e^{2\pi fj}+\tfrac12e^{-2\pi fj}'),
+      (const Sig([0.5, 1, 0.5]), r'(1+\cos(2\pi f))\,e^{-2\pi fj}'),
+    ]) {
+      for (final f in grid) {
+        expect(at(tex, f).near(H(d, f)), isTrue, reason: '$tex at $f');
+      }
+    }
+    for (final f in grid) {
+      expect(
+        H(
+          Sig(List.filled(6, 1 / 6)),
+          f,
+        ).near(c(sin(6 * pi * f) / sin(pi * f) / 6) * e(-5 * pi * f)),
+        isTrue,
+      );
+      // Amplitude and phase, piece by piece.
+      final late = f > 0.25, past = f > 1 / 3;
+      for (final (d, amp, turn) in [
+        (delay(2), 1, (late ? 2 * pi : 0) - 4 * pi * f),
+        (mean, cos(pi * f), -pi * f),
+        (diff, sin(pi * f), pi / 2 - pi * f),
+        (ones, (1 + 2 * cos(2 * pi * f)).abs(), (past ? pi : 0) - 2 * pi * f),
+        (plus, cos(2 * pi * f).abs(), (late ? pi : 0) - 2 * pi * f),
+        (minus, sin(2 * pi * f), pi / 2 - 2 * pi * f),
+      ]) {
+        expect(H(d, f).abs, closeTo(amp, 1e-9));
+        expect(angle(d, f), closeTo(turn, 1e-9));
+        expect(fourier(d, f).$1, closeTo(H(d, f).re, 1e-9)); // what the graphs draw
+        expect(fourier(d, f).$2, closeTo(H(d, f).im, 1e-9));
+      }
+      expect(H(mean, f).pow(c(4)).abs, closeTo(pow(cos(pi * f), 4), 1e-9));
+      // The theorem itself, on a noisy filter.
+      const d = Sig([0.3, -1.2, 2, 0.7], -1);
+      final r = H(d, f);
+      expect(
+        same((n) => run(d, tone(f, 1.7, 0.4), n), tone(f, 1.7 * r.abs, 0.4 + r.angle)),
+        isTrue,
+      );
+    }
+
+    // The worked examples.
+    final ex = H(const Sig([2, 3]), 1 / 3);
+    expect(ex.near(c(1 / 2, -3 * sqrt(3) / 2)), isTrue);
+    expect(ex.abs, closeTo(sqrt(7), 1e-9));
+    expect(ex.angle, closeTo(-atan(3 * sqrt(3)), 1e-9));
+    expect(ex.angle, closeTo(-1.38, 0.005));
+    expect(same((n) => run(delay(2), tone(1 / 3), n), tone(1 / 3, 1, 2 * pi / 3)), isTrue);
+    final steps = [
+      for (var n = 0; n < 8; n++) run(const Sig([1, 1]), tone(1 / 4), n).round(),
+    ];
+    expect(steps, [1, 1, -1, -1, 1, 1, -1, -1]);
+    expect(
+      same((n) => run(const Sig([1, 1]), tone(1 / 4), n), tone(1 / 4, sqrt2, -pi / 4)),
+      isTrue,
+    );
+    final exam25 = H(const Sig([-0.5, 1, 0.5], -1), 1 / 4);
+    expect(exam25.near(c(1, -1)), isTrue);
+    expect([exam25.abs, exam25.angle], [closeTo(sqrt2, 1e-9), closeTo(-pi / 4, 1e-9)]);
+    expect((c(1) / H(const Sig([0.5, 1, 0.5]), 1 / 8)).near(c(sqrt2 - 1, sqrt2 - 1)), isTrue);
+    expect(same(tone(11 / 6), tone(1 / 6)), isTrue);
+    expect(same((n) => pow(tone(0.13)(n), 2), (n) => 0.5 + 0.5 * tone(0.26)(n)), isTrue);
+    expect([kind(mean), kind(diff), kind(third)], ['Low-Pass', 'High-Pass', 'Low-Pass']);
+  });
+
   /// Lesson 19's own questions are checked in content_test.dart.
   test('no question was left out', () {
     final others = lessonAt(19).questions.map((q) => q.id).toSet()
@@ -1036,7 +1225,7 @@ void main() {
     };
     // What a left side looks like when the line gives it a value.
     final given = RegExp(
-      r'^(\\theta|\\varphi|[a-zA-Z](_\w)?|\|z\||\|?[fx]\(.*\)\|?|x(_\d)?\[.*\]|2\\pi f|'
+      r'^(\\theta(\(f\)|\\big\(\\frac13\\big\))?|\\varphi|[a-zA-Z](_\w)?|\|z\||\|?[fx]\(.*\)\|?|x(_\d)?\[.*\]|2\\pi f|'
       r'\\mathrm\{Arg\}\\,f\(t\)|z\^N|n-a|n-2|3-n|n-k-a|nT_s|\\bar z|2\\pi t\+\\tfrac\\pi4|x\\!.*)$',
     );
     const conditions = {
@@ -1046,6 +1235,7 @@ void main() {
       r'x_1[0]x_2[1]+x_1[1]x_2[0]', r'-x_2[-3]', r'x_1[0]x_2[0]', //
       r'\frac{aN}2e^{\varphi j}', r'\frac{aN}2', r'\pi\big(1-\frac1N\big)', //
       'T(x)', 'a^2', '2ab', '2q', '2a^2', '4ab-a', '2m-1', 'b^2', 'a+b', 'u[n]',
+      r'-6\pi f', r'4\pi f', r'1+2\cos(2\pi f)', r'\cos(2\pi f)', //
     };
     var held = 0;
     final wrong = <String>[];
