@@ -3,7 +3,7 @@
     python tool/build_shots.py "C:/Users/User/Downloads/pdf/עיבוד אותות"
 
 SHOTS: name -> (source, page, x0, y0, x1, y1), as fractions of the page. The
-source is a lecture's number, or "exe1" for a worksheet.
+source is a lecture's number, "exe1" for a worksheet, "24b" for a past exam.
 ERASE: name -> boxes (fractions of the crop) where a neighbouring note runs
 into the crop; each is covered with blank grid from the bottom of the page.
 Needs PyMuPDF and Pillow. Overwrites assets/notebook/*.webp.
@@ -52,6 +52,17 @@ SHOTS = {
     "l05_long_mul": (5, 2, 0.010, 0.605, 0.558, 0.790),
     "l05_support": (5, 2, 0.462, 0.632, 0.925, 0.745),
     "l05_first_value": (5, 2, 0.205, 0.434, 0.660, 0.462),
+    "l08_cos2": (8, 2, 0.005, 0.755, 0.930, 0.965),
+    "l09_plus_half_pi": (9, 1, 0.020, 0.745, 0.520, 0.800),
+    "l09_square": (9, 2, 0.330, 0.688, 0.900, 0.790),
+    "l09_leibniz": (9, 2, 0.020, 0.885, 0.930, 1.000),
+    "l09_jump": (9, 3, 0.020, 0.020, 0.930, 0.120),
+    "l10_gibbs": (10, 1, 0.500, 0.550, 0.870, 0.690),
+    "l10_triangle": (10, 1, 0.400, 0.880, 0.830, 0.985),
+    "l10_clipping": (10, 2, 0.000, 0.355, 0.930, 0.456),
+    "l16_gcd": (16, 1, 0.100, 0.428, 0.930, 0.517),
+    "l17_three": (17, 1, 0.020, 0.020, 0.930, 0.190),
+    "x24b_saw": ("24b", 23, 0.150, 0.300, 0.920, 0.445),
 }
 ERASE = {
     "l01_continuous": [(0.30, 0.0, 1.0, 0.05)],
@@ -60,6 +71,7 @@ ERASE = {
     "l05_support": [(0.0, 0.78, 0.09, 1.0)],
     "l05_long_mul": [(0.815, 0.13, 1.0, 0.50)],
 }
+EXAMS = {"24b": "2024A2BF2G", "26b": "2026A1BF2G"}  # year, session, tail of the name
 GRID_PT = 16.35  # the notebook's square, so covered boxes keep their lines
 
 
@@ -72,7 +84,11 @@ if __name__ == "__main__":
     src, out = Path(sys.argv[1]), Path("assets/notebook")
     out.mkdir(parents=True, exist_ok=True)
     for name, (lec, page, x0, y0, x1, y1) in SHOTS.items():
-        pdf = f"שיעור {lec}.pdf" if isinstance(lec, int) else f"DSP_exe_0{lec[-1]}.pdf"
+        if lec in EXAMS:
+            code = EXAMS[lec]
+            pdf = next((src / "מבחני עבר").glob(f"*{code[:7]}*{code[7:]}.pdf"))
+        else:
+            pdf = f"שיעור {lec}.pdf" if isinstance(lec, int) else f"DSP_exe_0{lec[-1]}.pdf"
         pg = pymupdf.open(src / pdf)[page - 1]
         r = pg.rect
         clip = pymupdf.Rect(r.width * x0, r.height * y0, r.width * x1, r.height * y1)

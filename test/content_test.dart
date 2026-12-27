@@ -92,7 +92,8 @@ void main() {
       Plane(:final knobs) => knobs.isEmpty ? 10 : 25,
       LongMul() || ConvLab() => 40,
       Grid(:final rows) => rows.length * 4,
-      Stems() || Shot() => 8,
+      Dft() => 20,
+      Stems() || Shot() || Diagram() => 8,
     };
     final cards = l.cards.expand((c) => c.blocks).fold(0.0, (s, b) => s + seconds(b));
     final questions = l.questions.fold(

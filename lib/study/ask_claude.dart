@@ -20,7 +20,12 @@ String plain(Block b) => switch (b) {
   Stems(:final rows) => [
     for (final r in rows) 'גרף דגימות: \$${r.name}=${seqTex(r.sig)}\$',
   ].join('\n'),
-  Shot(:final source, :final caption) => '[צילום מהמחברת, $source. ${caption ?? ''}]',
+  Dft b =>
+    'ה-DFT של \$${b.name}\$, מחזור \$N=${b.period}\$. גודל ופאזה: '
+        '${[for (var k = 0; k < b.period; k++) '\$|\\mathcal{F}_${b.name}[$k]|=${short(mag(b[k]))},\\ \\mathrm{Arg}=${short(phase(b[k]))}\$'].join('; ')}.',
+  Diagram(:final body, :final frame) =>
+    'דיאגרמת בלוקים: \$${frame.isEmpty ? '' : '$frame='}${body.tex}\$ (כתוב כהרכבה, הימנית פועלת ראשונה).',
+  Shot(:final source, :final caption) => '[צילום, $source. ${caption ?? ''}]',
   LongMul(:final a, :final b, :final aName, :final bName) =>
     'טבלת כפל ארוך של \$$aName=${seqTex(a)}\$ ו-\$$bName=${seqTex(b)}\$. '
         'התוצאה \$${seqTex(conv(a, b))}\$.',

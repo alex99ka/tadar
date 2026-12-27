@@ -159,7 +159,9 @@ void shots(Brightness b) {
       await snap(t, '${b.name}_peek');
     });
 
-    for (final l in lessons.where((l) => l.ready)) {
+    // LESSONS=28,29 renders only those.
+    final only = Platform.environment['LESSONS']?.split(',');
+    for (final l in lessons.where((l) => l.ready && (only?.contains('${l.n}') ?? true))) {
       testWidgets('lesson ${l.n} (${b.name})', (t) async {
         // Tall enough to see each page whole.
         const size = Size(360, 1150);

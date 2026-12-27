@@ -43,6 +43,42 @@ double arg(num re, num im) {
   return a == -pi ? pi : a;
 }
 
+typedef Cx = (double re, double im);
+
+/// Σ x[n]·e^(−2πfnj): the DFT at f = k/N, and H(f) of an impulse response.
+Cx fourier(Sig x, double f) {
+  var re = 0.0, im = 0.0;
+  for (var n = x.start; n <= x.end; n++) {
+    re += x[n] * cos(2 * pi * f * n);
+    im -= x[n] * sin(2 * pi * f * n);
+  }
+  // Rounding noise would swing the phase of a zero, and flip it at ±π.
+  return (re.abs() < 1e-9 ? 0 : re, im.abs() < 1e-9 ? 0 : im);
+}
+
+double mag(Cx z) => sqrt(z.$1 * z.$1 + z.$2 * z.$2);
+double phase(Cx z) => arg(z.$1, z.$2);
+
+/// The course's 𝓕(k/L) = (2/N)·F[k] of x(t), sampled at N points of [0, L].
+Cx spectrum(double Function(double t) x, double length, int count, int k) {
+  final (re, im) = fourier(Sig([for (var n = 0; n < count; n++) x(n * length / count)]), k / count);
+  return (2 / count * re, 2 / count * im);
+}
+
+/// √8 → 2√2, and plain numbers as they are.
+String rootLabel(double v) {
+  final square = (v * v).round();
+  if ((v * v - square).abs() > 1e-6 || (v - v.round()).abs() < 1e-6) return short(v);
+  var out = 1, rest = square;
+  for (var d = 2; d * d <= rest; d++) {
+    while (rest % (d * d) == 0) {
+      rest ~/= d * d;
+      out *= d;
+    }
+  }
+  return '${out == 1 ? '' : out}√$rest';
+}
+
 /// 0.5 → 0.5, 2.0 → 2, with a real minus sign.
 String short(num v, [int digits = 2]) {
   var s = v.abs().toStringAsFixed(digits);
@@ -65,6 +101,10 @@ String piLabel(double m) {
   if (n == 0) return '0';
   return '${n < 0 ? '\u2212' : ''}${n.abs() == 1 ? '' : n.abs()}π${d == 1 ? '' : '/$d'}';
 }
+
+/// 0.25 → 1/4.
+String fracLabel(double v) =>
+    piLabel(v).replaceFirst(RegExp(r'(?<![\d.])π'), '1').replaceFirst('π', '');
 
 String piTex(double m) {
   final part = _piPart(m);

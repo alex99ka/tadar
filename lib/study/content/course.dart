@@ -4,6 +4,7 @@ import 'ch01_complex.dart';
 import 'ch02_sampling.dart';
 import 'ch03_operations.dart';
 import 'ch04_convolution.dart';
+import 'ch06_fourier.dart';
 
 const _must = Weight.must, _useful = Weight.useful, _bg = Weight.background;
 
@@ -21,16 +22,7 @@ const course = <Chapter>[
     Lesson(26, 'אותות זוגיים ואי-זוגיים', _bg, 'מטלה 3'),
     Lesson(27, 'רעש, תבניות ומחזור', _bg, 'הרצאה 8, מטלה 3'),
   ]),
-  Chapter('ו', 'טור פורייה', [
-    Lesson(28, 'קוסינוס בריבוע', _must, 'הרצאה 8'),
-    Lesson(29, 'חזקות של סינוס וקוסינוס', _must, 'הרצאות 9, 17, מטלה 4'),
-    Lesson(30, 'מכפלות עם פאזה', _must, 'מטלה 4, מבחן 2025 א'),
-    Lesson(31, 'משפט פורייה וספקטרום', _must, 'הרצאה 9'),
-    Lesson(32, 'התכנסות ותופעת גיבס', _useful, 'הרצאות 9–10'),
-    Lesson(33, 'DC, הרמוניות וקיטום', _useful, 'הרצאה 10, מטלה 4'),
-    Lesson(34, 'מתי סכום הוא מחזורי', _must, 'הרצאה 16'),
-    Lesson(35, 'מקדמים ושן המסור', _useful, 'מבחן 2024 ב'),
-  ]),
+  ch06,
   Chapter('ז', 'DFT', [
     Lesson(36, 'מה DFT עושה', _must, 'הרצאות 10–11'),
     Lesson(37, 'ארבע נקודות ביד', _must, 'הרצאה 11'),

@@ -60,9 +60,86 @@ class StemRow {
 
 /// One plot per signal, under each other, on one shared n axis.
 class Stems extends Block {
-  const Stems(this.rows, {this.caption});
+  const Stems(this.rows, {this.caption, this.tall = false});
   final List<StemRow> rows;
   final String? caption;
+
+  /// Two squares to a unit, for halves and thirds.
+  final bool tall;
+}
+
+/// |F[k]| over Arg F[k] on one k axis: the first period dark, its copies faint.
+class Dft extends Block {
+  /// Of one period of a signal, from n = 0.
+  const Dft(this.name, Sig this.x, {required this.from, required this.to})
+    : count = null,
+      half = const [];
+
+  /// Of a real signal with period [count], from F[0] to F[⌊N/2⌋].
+  const Dft.given(this.name, int this.count, this.half, {required this.from, required this.to})
+    : x = null;
+
+  final String name;
+  final Sig? x;
+  final int? count;
+  final List<Cx> half;
+  final int from, to;
+
+  int get period => count ?? x!.v.length;
+  Cx operator [](int k) {
+    if (x case final x?) return fourier(x, k / period);
+    final m = k % period;
+    if (m < half.length) return half[m];
+    final (re, im) = half[period - m];
+    return (re, -im);
+  }
+}
+
+/// A piece of a block diagram, read from left to right.
+sealed class Wire {
+  const Wire();
+
+  /// The system it makes, in the course's notation.
+  String get tex;
+}
+
+class Box extends Wire {
+  const Box(this.name);
+  final String name;
+  @override
+  String get tex => name;
+}
+
+class Gain extends Wire {
+  const Gain(this.by);
+  final int by;
+  @override
+  String get tex => '$by';
+}
+
+class Chain extends Wire {
+  const Chain(this.parts);
+  final List<Wire> parts;
+  @override
+  String get tex =>
+      [for (final p in parts.reversed) p is Parallel ? '(${p.tex})' : p.tex].join(r'\circ ');
+}
+
+/// Paths side by side, added at the end.
+class Parallel extends Wire {
+  const Parallel(this.paths);
+  final List<Wire> paths;
+  @override
+  String get tex => paths.map((p) => p.tex).join('+');
+}
+
+class Diagram extends Block {
+  const Diagram(this.body, {this.frame = '', this.input = 'x', this.output = ''});
+  final Wire body;
+
+  /// The name of the whole system, under a dashed frame.
+  final String frame;
+  final String input, output;
 }
 
 class Shot extends Block {
@@ -87,11 +164,19 @@ class ConvLab extends Block {
   final Sig a, b;
 }
 
-/// A number line. With [pi], the numbers are multiples of π.
+/// A number line. With [pi], the numbers are multiples of π; with [frac],
+/// they read 1/4 rather than 0.25.
 class Ruler {
-  const Ruler(this.from, this.to, {this.step = 1, this.pi = false, this.name = ''});
+  const Ruler(
+    this.from,
+    this.to, {
+    this.step = 1,
+    this.pi = false,
+    this.frac = false,
+    this.name = '',
+  });
   final double from, to, step;
-  final bool pi;
+  final bool pi, frac;
   final String name;
 }
 

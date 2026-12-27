@@ -211,7 +211,7 @@ class _Parser {
     return atom();
   }
 
-  static const _functions = {r'\cos', r'\sin', r'\tan', r'\arctan', r'\ln'};
+  static const _functions = {r'\cos', r'\sin', r'\tan', r'\arctan', r'\arcsin', r'\ln'};
 
   C function(String name) {
     C? p;
@@ -232,6 +232,7 @@ class _Parser {
       r'\sin' => sin(x.re),
       r'\tan' => tan(x.re),
       r'\arctan' => atan(x.re),
+      r'\arcsin' => asin(x.re),
       _ => log(x.re),
     };
     return p == null ? C(v) : C(v).pow(p);
@@ -298,6 +299,18 @@ class _Parser {
         return a / argument();
       case r'\sqrt':
         return argument().pow(const C(0.5));
+      case r'\gcd':
+        eat('(');
+        var g = sum().re;
+        while (at == ',') {
+          i++;
+          var b = sum().re;
+          while (b > 1e-9) {
+            (g, b) = (b, g - b * (g / b + 1e-9).floor());
+          }
+        }
+        eat(')');
+        return C(g);
       case r'\sum':
         return series();
       case r'\overline' || r'\bar':

@@ -17,7 +17,7 @@ Color inkColor(Pens p, Role ink) => switch (ink) {
 String signed(num v) => v < 0 ? '\u2212${-v}' : '$v';
 
 class Series {
-  const Series(this.sig, this.color, {this.dx = 0, this.faded = false});
+  const Series(this.sig, this.color, {this.dx = 0, this.faded = false, this.period});
   final Sig sig;
   final Color color;
 
@@ -26,6 +26,12 @@ class Series {
 
   /// All but the picked sample step back.
   final bool faded;
+
+  /// Copies of the first [period] samples step back.
+  final int? period;
+
+  bool behind(int n, int? picked) =>
+      faded && n != picked || period != null && (n < 0 || n >= period!);
 }
 
 /// Samples drawn on the page's own squares: each n on a vertical line, each
@@ -43,6 +49,8 @@ class StemPlot extends StatelessWidget {
     this.picked,
     this.onPick,
     this.onSet,
+    this.axisLabel,
+    this.valueLabel,
     required this.label,
   });
 
@@ -56,6 +64,7 @@ class StemPlot extends StatelessWidget {
     int? picked,
     ValueChanged<int>? onPick,
     double row = square,
+    String Function(double v)? valueLabel,
     required String label,
   }) {
     final all = [for (final s in series) ...s.sig.v, 0];
@@ -79,6 +88,7 @@ class StemPlot extends StatelessWidget {
       row: row,
       picked: picked,
       onPick: onPick,
+      valueLabel: valueLabel,
       label: label,
     );
   }
@@ -97,6 +107,12 @@ class StemPlot extends StatelessWidget {
 
   /// Dragging a sample to a new value (hands-on plots).
   final void Function(int n, int value)? onSet;
+
+  /// How a height on the axis reads, when it isn't the number itself.
+  final String Function(int v)? axisLabel;
+
+  /// Writes the value over every sample that has the room.
+  final String Function(double v)? valueLabel;
   final String label;
 
   @override
@@ -180,7 +196,7 @@ class _StemPainter extends CustomPainter {
       if (r == 0 || r % skip != 0) continue;
       _text(
         canvas,
-        signed(r * plot.step),
+        (plot.axisLabel ?? signed)(r * plot.step),
         Offset(label, zero - r * h),
         TextStyle(fontSize: 12, color: pens.muted, backgroundColor: pens.paper),
       );
@@ -202,21 +218,36 @@ class _StemPainter extends CustomPainter {
       );
     }
 
+    final dot = min(5.0, w * 0.36);
     for (final s in plot.series) {
       for (var n = max(s.sig.start, plot.from); n <= min(s.sig.end, plot.to); n++) {
-        final color = s.faded && n != picked ? s.color.withValues(alpha: 0.32) : s.color;
+        final color = s.behind(n, picked) ? s.color.withValues(alpha: 0.32) : s.color;
         final at = Offset(x(n) + s.dx, y(s.sig[n]));
-        canvas.drawCircle(at, 7, Paint()..color = pens.paper);
+        canvas.drawCircle(at, dot + 2, Paint()..color = pens.paper);
         canvas.drawLine(
           Offset(at.dx, zero),
           at,
           Paint()
             ..color = color
-            ..strokeWidth = 3
+            ..strokeWidth = dot * 0.6
             ..strokeCap = StrokeCap.round,
         );
 
-        canvas.drawCircle(at, 5, Paint()..color = color);
+        canvas.drawCircle(at, dot, Paint()..color = color);
+        if (plot.valueLabel case final write? when w >= square && picked == null) {
+          if (s.behind(n, null) || s.sig[n] == 0) continue;
+          _text(
+            canvas,
+            write(s.sig[n].toDouble()),
+            at + Offset(0, s.sig[n] < 0 ? 15 : -15),
+            TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: pens.ink,
+              backgroundColor: pens.paper,
+            ),
+          );
+        }
       }
     }
 
@@ -229,7 +260,7 @@ class _StemPainter extends CustomPainter {
       ty = ty.clamp(12, floor - 8);
       _text(
         canvas,
-        signed(v),
+        plot.valueLabel?.call(v.toDouble()) ?? signed(v),
         Offset(x(picked) + (ty == y(v) + (up ? -18 : 18) ? 0 : 16), ty),
         TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: pens.ink),
       );
@@ -240,7 +271,14 @@ class _StemPainter extends CustomPainter {
     final t = TextPainter(
       text: TextSpan(
         text: text,
-        style: style.copyWith(fontFamily: 'Rubik'),
+        // Rubik has no π and no √.
+        style: style.copyWith(
+          fontFamily: 'Rubik',
+          fontFamilyFallback: const [
+            'packages/flutter_math_fork/KaTeX_Math',
+            'packages/flutter_math_fork/KaTeX_Main',
+          ],
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

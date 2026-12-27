@@ -10,7 +10,11 @@ import 'notebook.dart';
 import 'plots.dart';
 import 'rich.dart';
 
-String _label(Ruler a, double v) => a.pi ? piLabel(v) : short(v, 3);
+String _label(Ruler a, double v) => a.pi
+    ? piLabel(v)
+    : a.frac
+    ? fracLabel(v)
+    : short(v, 3);
 
 /// Curves and samples on the page's squares, and the sliders that move them.
 class GraphView extends StatefulWidget {

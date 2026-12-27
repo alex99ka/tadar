@@ -1,9 +1,12 @@
-import 'package:flutter/material.dart';
+import 'dart:math';
+
+import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_math_fork/flutter_math.dart';
 
 import '../../study/dsp.dart';
 import '../../study/model.dart';
 import '../theme.dart';
+import 'diagram.dart';
 import 'graph.dart';
 import 'notebook.dart';
 import 'plots.dart';
@@ -36,6 +39,8 @@ class BlockView extends StatelessWidget {
           ),
         ),
         Stems b => StemsView(b),
+        Dft b => DftView(b),
+        Diagram b => DiagramView(b),
         Shot b => ShotView(b),
         LongMul b => LongMulView(b),
         ConvLab b => ConvLabView(b),
@@ -120,6 +125,8 @@ class _StemsViewState extends State<StemsView> {
       from: from,
       to: to,
       picked: _picked,
+      row: widget.block.tall ? 2 * square : square,
+      valueLabel: widget.block.tall ? fracLabel : null,
       label: 'גרף דגימות: ${seqTex(r.sig)}',
       onPick: (n) => setState(() => _picked = n == _picked ? null : n),
     );
@@ -140,6 +147,71 @@ class _StemsViewState extends State<StemsView> {
       ],
     );
   }
+}
+
+/// Magnitude and phase, picked together.
+class DftView extends StatefulWidget {
+  const DftView(this.block, {super.key});
+  final Dft block;
+
+  @override
+  State<DftView> createState() => _DftViewState();
+}
+
+class _DftViewState extends State<DftView> {
+  int? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Pens.of(context).input;
+    final b = widget.block;
+    final name = '\\mathcal{F}_{${b.name}}[k]';
+    void pick(int k) => setState(() => _picked = k == _picked ? null : k);
+    Series row(num Function(Cx) of) => Series(
+      Sig([for (var k = b.from; k <= b.to; k++) of(b[k])], b.from),
+      color,
+      period: b.period,
+    );
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _name(color, '|$name|'),
+          StemPlot.fit(
+            [row(mag)],
+            from: b.from,
+            to: b.to,
+            picked: _picked,
+            onPick: pick,
+            valueLabel: rootLabel,
+            label: 'גודל ה-DFT',
+          ),
+          _name(color, '\\mathrm{Arg}($name)'),
+          StemPlot(
+            series: [row((z) => phase(z) / pi * 2)],
+            from: b.from,
+            to: b.to,
+            top: 2,
+            bottom: 2,
+            picked: _picked,
+            onPick: pick,
+            axisLabel: (v) => piLabel(v / 2),
+            valueLabel: (v) => piLabel(v / 2),
+            label: 'פאזת ה-DFT',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _name(Color color, String tex) => Padding(
+    padding: noteSide,
+    child: Align(
+      alignment: Alignment.centerRight,
+      child: Directionality(textDirection: TextDirection.rtl, child: PlotKey(color, tex)),
+    ),
+  );
 }
 
 /// The notebook at night: lightness inverted and hue kept (CSS invert +

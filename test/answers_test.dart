@@ -74,6 +74,26 @@ void words(String id, String want) => _only(id, (o) => o == want);
 bool sameWave(double Function(double) a, double Function(double) b) =>
     [for (var t = -1.0; t < 1; t += 0.07) (a(t) - b(t)).abs() < 1e-9].every((s) => s);
 
+typedef Wave = double Function(double t);
+
+/// Everything at frequency [f] in a sum of waves with period [T], as a·e^{φj}.
+C line(Wave x, double f, double T) {
+  const n = 4096;
+  var s = const C(0);
+  for (var i = 0; i < n; i++) {
+    s += c(x(i * T / n)) * e(-2 * pi * f * i * T / n);
+  }
+  return s * c((f == 0 ? 1 : 2) / n);
+}
+
+C mean(Wave x, double T) => line(x, 0, T);
+
+/// The frequencies above 0 in [x].
+List<double> freqs(Wave x, double T) => [
+  for (var k = 1; k < 200; k++)
+    if (line(x, k / T, T).abs > 1e-9) k / T,
+];
+
 void main() {
   test('chapter א', () {
     value('cx-im-part', c(-7));
@@ -290,6 +310,130 @@ void main() {
     value('radar-gap', c(5));
   });
 
+  test('chapter ו', () {
+    formula('cos2-open', (t) => c(pow(cos(3 * pi * t), 2)), of: 't');
+    value('cos2-freq', c(freqs((t) => pow(cos(5 * pi * t), 2) * 1.0, 2).single), unit: 'הרץ');
+    value('cos2-dc', mean((t) => 6 * pow(cos(t), 2) - 1, 2 * pi));
+    value('cos2-amp', c(line((t) => 4.0 * pow(cos(1.2 * pi * t), 2), 1.2, 5).abs));
+    value('sin2-phase', c(line((t) => pow(sin(pi * t), 2) * 1.0, 1, 1).angle));
+
+    value('pow-2j-cubed', c(1) / c(0, 2).pow(c(3)));
+    formula('pow-pair', (t) => c(0, .5) * e(2 * pi * t) - c(0, .5) * e(-2 * pi * t), of: 't');
+    value('pow-cos3', line((t) => pow(cos(2 * pi * t), 3) * 1.0, 3, 1));
+    words('pow-freqs', '1 ו-3 הרץ');
+    expect(freqs((t) => pow(sin(2 * pi * t), 3) * 1.0, 1), [1, 3]);
+    value('pow-wrap', c(e(7 * pi / 4).angle));
+    value(
+      'pow-merge',
+      c(line((t) => 3 * cos(2 * pi * t) + 4 * cos(2 * pi * t - pi / 2), 1, 1).abs),
+    );
+
+    words('prod-freqs', '3 ו-7 הרץ');
+    expect(freqs((t) => cos(10 * pi * t) * cos(4 * pi * t), 1), [3, 7]);
+    words('prod-dc', 'רק כשהתדרים שלהם שווים');
+    value('prod-sin-phase', c(line((t) => sin(2 * pi * t + 3 * pi / 4), 1, 1).angle));
+    formula('prod-neg-freq', (t) => c(cos(-6 * pi * t + pi / 3)), of: 't');
+    formula('prod-expand', (t) => c(2 * sin(3 * pi * t) * cos(pi * t)), of: 't');
+    double exam25(double t) => sin(pi * t + pi / 4) * cos(pi * t / 4 - pi / 2);
+    value('prod-top-f', c(freqs(exam25, 8).last), unit: 'הרץ');
+
+    _only('fs-triple', (o) {
+      final all = [
+        for (final m in RegExp(r'\((-?\d+),(\d+),([^)]*)\)').allMatches(o))
+          [for (var i = 1; i < 4; i++) texValue(m[i]!).re],
+      ];
+      return all.every((w) => w[0] > 0) &&
+          sameWave(
+            (t) => 4 - 3 * cos(6 * pi * t),
+            (t) => all.fold(0, (s, w) => s + w[0] * cos(2 * pi * w[1] * t + w[2])),
+          );
+    });
+    words('fs-unique', 'לא, הפיתוח יחיד');
+    words('fs-which', r'$\tan(t)$');
+    // ∫ of the square wave times cos(2πkt), over the half period where it is 1.
+    double square(int k) => 4 * sin(pi * k / 2) / (2 * pi * k);
+    value('fs-square-amp', c(square(3).abs()));
+    value('fs-square-even', c(square(2)));
+
+    value('series-jump', c((5 + 1) / 2));
+    words('series-gibbs', 'נצמד לקפיצה, באותו גובה בערך');
+    words('series-finite', 'לא, סכום סופי של קוסינוסים הוא רציף');
+    words('series-infinite', 'לא, למשל המשולש רציף');
+    value('series-leibniz', c(atan(1)));
+    value('series-saw-zero', c((pi / 2 - pi / 2) / 2));
+
+    value('dc-triangle', c(4 * 6 / 2 / 4));
+    value('dc-duty', mean((t) => t < 0.25 ? 5 : 1, 1));
+    value('dc-frac', c(1 / 2));
+    value('dc-cos2', mean((t) => 3 + 2.0 * pow(cos(7 * t), 2), 2 * pi));
+    words('clip-fix', 'מחסירים 1');
+    words('dc-anywhere', 'לא משתנה');
+
+    double gcdOf(List<num> all) =>
+        all.map((v) => (v * 840).round()).reduce((p, q) => p.gcd(q)) / 840;
+    value('gcd-frac', c(gcdOf([3 / 4, 1 / 2])));
+    value('period-two', c(1 / gcdOf([0.4, 0.6])), unit: 'שניות');
+    words('period-irr', r'$\cos(2\pi t)+\cos(3t)$');
+    value('period-exam', c(1 / gcdOf([1.2, 3])));
+    value('period-three', c(1 / gcdOf([2, 3, 4.5])), unit: 'שניות');
+    words('period-phase', 'לא משתנה');
+
+    value('coef-half', mean((t) => pow(cos(2 * pi * t), 2) * 1.0, 1));
+    value('coef-ortho', mean((t) => cos(2 * pi * t) * cos(6 * pi * t), 1));
+    words('coef-odd', r'$a_0$ וכל $A_k$');
+    value('coef-saw', c(1 / 4));
+    value('coef-saw-phase', c(line((t) => sin(2 * pi * 4 * t) / 4, 4, 1).angle));
+    value('coef-pair', c(line((t) => 5 * cos(2 * pi * t) + 12 * sin(2 * pi * t), 1, 1).abs));
+
+    // The worked examples, each against the signal it expands.
+    for (final (x, y) in <(Wave, Wave)>[
+      (
+        (t) => pow(sin(2 * pi * t), 3) + pow(cos(3 * pi * t), 2) * 1.0,
+        (t) =>
+            1 / 2 + 3 / 4 * cos(2 * pi * t - pi / 2) + sqrt(5) / 4 * cos(6 * pi * t + atan(1 / 2)),
+      ),
+      (
+        (t) => pow(cos(pi * t / 2 + pi / 3), 5) * 1.0,
+        (t) =>
+            0.625 * cos(pi * t / 2 + pi / 3) +
+            0.3125 * cos(3 * pi * t / 2 + pi) +
+            0.0625 * cos(5 * pi * t / 2 - pi / 3),
+      ),
+      (
+        (t) => sin(pi * t) + pow(cos(pi * t / 2), 2),
+        (t) => 1 / 2 + sqrt(5) / 2 * cos(pi * t - atan(2)),
+      ),
+      (
+        (t) => sin(pi * t) * pow(cos(pi * t / 2), 2),
+        (t) => cos(pi * t - pi / 2) / 2 + cos(2 * pi * t - pi / 2) / 4,
+      ),
+      (exam25, (t) => cos(3 * pi / 4 * t + pi / 4) / 2 + cos(5 * pi / 4 * t - 3 * pi / 4) / 2),
+      (
+        (t) => 4 * pow(cos(1.2 * pi * t), 2) + 2 * pow(cos(3 * pi * t), 2) - 3.0,
+        (t) => 2 * cos(2.4 * pi * t) + cos(6 * pi * t),
+      ),
+    ]) {
+      expect(sameWave(x, y), isTrue);
+    }
+    // Lecture 16's second signal really repeats after 12√2, and not after 6√2/π.
+    double three(double t) =>
+        sin(5 * pi * t / (3 * sqrt2)) -
+        cos(3 * sqrt2 * pi * t / 4) +
+        3 * cos(2 * pi * t / (3 * sqrt(8)) + 1);
+    expect(sameWave(three, (t) => three(t + 12 * sqrt2)), isTrue);
+    expect(sameWave(three, (t) => three(t + 6 * sqrt2 / pi)), isFalse);
+    // The sawtooth's coefficients.
+    for (var n = 1; n < 6; n++) {
+      const steps = 200000;
+      var b = 0.0;
+      for (var i = 0; i < steps; i++) {
+        final t = (i + 0.5) * 2 * pi / steps;
+        b += (pi - t) / 2 * sin(n * t) * 2 / steps;
+      }
+      expect(b, closeTo(1 / n, 1e-6));
+    }
+  });
+
   /// Lesson 19's own questions are checked in content_test.dart.
   test('no question was left out', () {
     final others = lessonAt(19).questions.map((q) => q.id).toSet()
@@ -367,7 +511,7 @@ void main() {
     double noise(double n, int s) => sin(n * 12.9898 + s * 7.3) * 2;
     final vars = {
       'x': c(0.7), 'y': c(-1.3), 'z': c(0.7, -1.3), 'w': c(1.1, 0.4), 'r': c(1.7), 'q': c(0.6), //
-      'a': c(3), 'b': c(5), 'n': c(4), 'k': c(2), 'm': c(3), 'N': c(6), 'f': c(0.8), 't': c(0.37),
+      'a': c(3), 'b': c(5), 'n': c(4), 'k': c(2), 'm': c(3), 'N': c(6), 'f': c(0.3), 't': c(0.37),
       'T': c(1.25), 'T_s': c(0.4), 'f_s': c(2.5), r'\theta': c(0.9), r'\varphi': c(-0.7),
     };
     final signals = <String, Fn>{
@@ -380,10 +524,12 @@ void main() {
       r'\\mathrm\{Arg\}\\,f\(t\)|z\^N|n-a|n-2|3-n|n-k-a|nT_s|\\bar z|2\\pi t\+\\tfrac\\pi4|x\\!.*)$',
     );
     const conditions = {
+      '2x', r'3\theta', r'5\theta', r'x\big(\tfrac\pi2\big)', //
       r'2\,\mathrm{Re}(z)', r'\tan\theta', r'e^z', r'\mathrm{Arg}(e^{tj})', r'\frac{|y|}{|x|}', //
       r'x_1[0]x_2[1]+x_1[1]x_2[0]', r'-x_2[-3]', r'x_1[0]x_2[0]',
     };
     var held = 0;
+    final wrong = <String>[];
     void check(String where, String tex) {
       for (final part in tex.split(RegExp(r'\\qquad|\\quad|\\Rightarrow|\\ '))) {
         (String, C)? left;
@@ -406,11 +552,11 @@ void main() {
           if (left case (final was, final value)
               when !given.hasMatch(was) && !conditions.contains(was)) {
             held++;
-            expect(
-              value.near(v, part.contains(r'\approx') ? 0.02 : 1e-9),
-              isTrue,
-              reason: '$where: $was = $side   ($value, $v)',
-            );
+            // 200 terms of a slowly converging series are only close.
+            final loose = part.contains(r'\approx') || part.contains(r'\infty');
+            if (!value.near(v, loose ? 0.02 : 1e-9)) {
+              wrong.add('$where: $was = $side   ($value, $v)');
+            }
           }
           left = (side, v);
         }
@@ -464,6 +610,7 @@ void main() {
         block(t.id, b);
       }
     }
+    expect(wrong, isEmpty);
     expect(held, greaterThan(250));
   });
 }
