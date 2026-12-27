@@ -22,6 +22,9 @@ String clock(int minutes) => '${minutes ~/ 60}:${'${minutes % 60}'.padLeft(2, '0
 /// Rounded up, so that it starts at 3:00 and reaches 0:00 only at the end.
 String timeLeft() => clock((Progress.instance.timeLeft().inSeconds / 60).ceil());
 
+String timeLeftNote() =>
+    Progress.instance.timeLeft() > Duration.zero ? 'נשארו ${timeLeft()}' : 'נגמר הזמן';
+
 /// A past paper: sat against the clock with nothing but the questions, then
 /// checked part by part against the solutions.
 class ExamPlayer extends StatelessWidget {
@@ -116,7 +119,7 @@ class _PagesState extends State<_Pages> {
   Future<void> _handIn() async {
     if (await _sure(
       'להגיש?',
-      'נשארו ${timeLeft()}. אחרי ההגשה השעון נעצר והפתרונות נפתחים.',
+      '${timeLeftNote()}. אחרי ההגשה השעון נעצר והפתרונות נפתחים.',
       'הגשה',
     )) {
       await Progress.instance.handIn();
@@ -167,7 +170,7 @@ class _PagesState extends State<_Pages> {
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Text(
-                out ? 'נגמר הזמן' : 'נשארו ${timeLeft()}',
+                timeLeftNote(),
                 style: noteText(
                   pens,
                   size: 18,
@@ -477,30 +480,40 @@ class ExamList extends StatelessWidget {
   Widget build(BuildContext context) {
     final pens = Pens.of(context);
     final p = Progress.instance;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final paper in papers)
-          MarginRow(
-            vertical: square / 4,
-            onTap: () =>
-                Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ExamPlayer(paper))),
-            mark: Icon(
-              p.sitting?.$1 == paper.id ? Icons.timer_outlined : Icons.description_outlined,
-              size: 20,
-              color: pens.plum,
+    final note = noteText(pens, size: 15, color: pens.muted);
+    return ListenableBuilder(
+      listenable: p,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final paper in papers)
+            MarginRow(
+              vertical: square / 4,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => ExamPlayer(paper)),
+              ),
+              mark: Icon(
+                p.sitting?.$1 == paper.id ? Icons.timer_outlined : Icons.description_outlined,
+                size: 20,
+                color: pens.plum,
+              ),
+              child: Leader(
+                Text(paper.title, style: noteText(pens, size: 18, weight: FontWeight.w500)),
+                p.sitting?.$1 == paper.id
+                    ? StreamBuilder(
+                        stream: Stream<void>.periodic(const Duration(seconds: 5)),
+                        builder: (_, _) => Text(timeLeftNote(), style: note),
+                      )
+                    : Text(switch (p.grade(paper)) {
+                        (final sum, 0) => 'ציון ${short(sum)}',
+                        (_, _) => 'באמצע הבדיקה',
+                        null => p.took.containsKey(paper.id) ? 'מחכה לבדיקה' : '3 שעות',
+                      }, style: note),
+              ),
             ),
-            child: Leader(
-              Text(paper.title, style: noteText(pens, size: 18, weight: FontWeight.w500)),
-              Text(switch ((p.sitting?.$1 == paper.id, p.grade(paper))) {
-                (true, _) => 'נשארו ${timeLeft()}',
-                (_, (final sum, 0)) => 'ציון ${short(sum)}',
-                (_, (_, _)) => 'באמצע הבדיקה',
-                _ => p.took.containsKey(paper.id) ? 'מחכה לבדיקה' : '3 שעות',
-              }, style: noteText(pens, size: 15, color: pens.muted)),
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

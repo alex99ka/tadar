@@ -229,6 +229,18 @@ void shots(Brightness b) {
       await snap(t, '${b.name}_x_graded');
       await show(t, HomeScreen(key: UniqueKey(), tab: 2), b);
       await snap(t, '${b.name}_x_list');
+      // The list follows along without being opened anew.
+      expect(find.text('ציון 90'), findsOneWidget);
+      await p.sit(paper);
+      await t.pump();
+      expect(find.text('נשארו 3:00'), findsOneWidget);
+      p.sitting = (paper.id, DateTime.now().subtract(const Duration(hours: 4)));
+      await t.pump(const Duration(seconds: 6));
+      await t.pump();
+      expect(find.text('נגמר הזמן'), findsOneWidget);
+      await p.handIn();
+      await t.pump();
+      expect(find.text('מחכה לבדיקה'), findsOneWidget);
       p.marks.clear();
       p.took.clear();
     });

@@ -241,7 +241,7 @@ class ShotView extends StatelessWidget {
     final pens = Pens.of(context);
     Widget image = Image.asset(
       'assets/notebook/${shot.name}.webp',
-      semanticLabel: 'צילום מהמחברת, ${shot.source}',
+      semanticLabel: 'צילום, ${shot.source}',
       fit: BoxFit.fitWidth,
     );
     if (Theme.of(context).brightness == Brightness.dark) {
