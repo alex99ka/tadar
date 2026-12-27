@@ -1379,10 +1379,15 @@ void main() {
     final train = [for (var n = 0; n < 120; n++) n < 12 ? 1 : 0];
     final zero = [for (var k = 1; k < 120; k++) k].firstWhere((k) => dft(train, k).abs < 1e-9);
     words('py-train', '\$k=$zero\$');
-    // The slider draws |F[k]| against k/N.
-    final g = lessonAt(67).cards.last.blocks.whereType<Graph>().single.traces.single;
+    // The sliders draw |F[k]| and its phase against k/N.
+    final [size, turn] = [
+      for (final card in lessonAt(67).cards.reversed.take(2).toList().reversed)
+        card.blocks.whereType<Graph>().single.traces.single,
+    ];
     for (var k = -59; k <= 60; k++) {
-      expect(g.at(k / 120, [12, 120]), closeTo(dft(train, k).abs, 1e-6));
+      final f = dft(train, k);
+      expect(size.at(k / 120, [12, 120]), closeTo(f.abs, 1e-6));
+      if (f.abs > 1e-6) expect(turn.at(k / 120, [12, 120]), closeTo(f.angle, 1e-6));
     }
   });
 

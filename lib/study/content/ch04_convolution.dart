@@ -500,6 +500,14 @@ const ch04 = Chapter('ד', 'קונבולוציה', [
       ], mark: Mark.theorem),
       LessonCard('הלם עם הלם', [
         M(r'\hat\delta_a*\hat\delta_b=\hat\delta_{a+b}'),
+        Steps([
+          Step('לפי ההגדרה:', r'\sum_k\hat\delta_a[k]\,\hat\delta_b[n-k]'),
+          Step(
+            r'$\hat\delta_a[k]=0$ לכל $k\ne a$, ולכן נשאר רק המחובר $k=a$:',
+            r'\hat\delta_b[n-a]=\delta[n-a-b]=\hat\delta_{a+b}[n]',
+          ),
+        ]),
+        P(r'**תיקון למחברת:** בהוכחה כתוב "לכל $k\ne0$". צריך $k\ne a$.'),
         P(
           r'הזזה ב-$a$ ואחריה הזזה ב-$b$ היא הזזה ב-$a+b$. למשל $\delta[n-2]*\delta[n+5]=\delta[n+3]$.',
         ),
@@ -531,7 +539,9 @@ const ch04 = Chapter('ד', 'קונבולוציה', [
           Step(r'מזיזים את האינדקס, $k\to n+k$:', r'\sum_kx_1[n+k]\,x_2[-k]'),
           Step(r'הופכים, $k\to-k$:', r'\sum_kx_1[n-k]\,x_2[k]=(x_2*x_1)[n]'),
         ]),
-        P('חוק הפילוג עוד קצר יותר: פותחים סוגריים בתוך הסכום ומפצלים אותו לשניים.'),
+        P('חוק הפילוג עוד קצר יותר. פותחים סוגריים בתוך הסכום ומפצלים אותו לשניים:'),
+        M(r'\sum_kx_1[k]\big(x_2[n-k]+x_3[n-k]\big)'),
+        M(r'=\sum_kx_1[k]x_2[n-k]+\sum_kx_1[k]x_3[n-k]'),
         Shot('l05_commute', 'הרצאה 5, עמוד 4'),
       ], mark: Mark.theorem),
       LessonCard('הביטוי שחזר בשלושה מבחנים', [

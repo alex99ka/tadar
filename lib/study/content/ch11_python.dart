@@ -16,6 +16,7 @@ double _angle(double t, List<double> _) => arg(_ratio(t) * cos(t), _ratio(t) * s
 /// |F[k]| of a pulse train against f = k/N.
 double _train(double f, List<double> k) =>
     sin(pi * f).abs() < 1e-9 ? k[0] : (sin(pi * f * k[0]) / sin(pi * f)).abs();
+double _trainArg(double f, List<double> k) => phase(fourier(Sig(List.filled(k[0].round(), 1)), f));
 double _bins(List<double> k) => 1 / k[1];
 String _trainSay(List<double> k) {
   final m = k[0].round(), n = k[1].round();
@@ -97,6 +98,21 @@ print(ComputeSignal(x, 1))
 print(ComputeSignal(x, -5))''', out: '-1\n0'),
         P(
           r'בלי הבדיקה, $\texttt{n=-3}$ היה נותן $\texttt{val[-1]}$. ב-Python זה **האיבר האחרון**, ולא שגיאה.',
+        ),
+      ], mark: Mark.exercise),
+      LessonCard('לצייר אות', [
+        P(
+          r'כדי לצייר את האות מ-$\texttt{-N}$ עד $\texttt{N}$ מחשבים כל דגימה, ומציירים עם $\texttt{stem}$:',
+        ),
+        Code(r'''
+import matplotlib.pyplot as plt
+
+def DisplaySignal(x, N):
+    n = np.arange(-N, N + 1)
+    val = [ComputeSignal(x, i) for i in n]
+    plt.stem(n, val)'''),
+        P(
+          r'$\texttt{stem}$ מציירת עמודות עם עיגול, כמו במחברת. $\texttt{plot}$ הייתה מחברת את הדגימות בקו.',
         ),
       ], mark: Mark.exercise),
       LessonCard('שיקוף, כפל וסכום', [
@@ -389,6 +405,20 @@ plt.stem(k, np.abs(F[k % N]))'''),
         ),
         P(
           r'שלושת הסעיפים במטלה: $(3,60)$, $(3,120)$ ו-$(12,120)$. הגדלת $N$ רק מצופפת את הדגימות. הגדלת $M$ מגביהה את השיא ומצרה אותו.',
+        ),
+      ], mark: Mark.exercise),
+      LessonCard('והפאזה', [
+        Code(r'''
+plt.figure()
+plt.stem(k, np.angle(F[k % N]))'''),
+        Graph(
+          [Trace(r'\mathrm{Arg}\,\mathcal F_x[k]', Role.output, _trainArg, every: _bins)],
+          x: Ruler(-0.5, 0.5, step: 0.125, frac: true, name: 'k/N'),
+          y: Ruler(-1, 1, step: 0.5, pi: true),
+          knobs: [Knob('M', 1, 12, 3), Knob('N', 24, 120, 60, step: 12)],
+        ),
+        P(
+          r'הפאזה היא $-\frac{\pi(M-1)k}N$, עם קפיצה של $\pi$ בכל מקום שבו הגודל מתאפס. היא גם מקופלת ל-$(-\pi,\pi]$.',
         ),
       ], mark: Mark.exercise),
     ],

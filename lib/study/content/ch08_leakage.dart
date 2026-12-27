@@ -87,7 +87,7 @@ double _sinq(double t, List<double> k) {
 }
 
 String _sinqSay(List<double> k) =>
-    'גבעה אחת גבוהה, עד ${short(k[0])}. כל השאר נמוכות, ומתאפסות בכל כפולה של \$\\pi\$.';
+    'גבעה בגובה ${short(k[0])}, שחוזרת כל \$${short(k[0])}\\pi\$. בשאר הכפולות של \$\\pi\$ הפונקציה מתאפסת.';
 
 double exam26Amp(double f, List<double> k) => _amp(_exam26, k[0], 100, f);
 String _exam26Say(List<double> k) {
@@ -320,6 +320,7 @@ const ch08 = Chapter('ח', 'תדרים וזליגה', [
           ['קפיצה', r'$\tfrac LN$ שניות', r'$\tfrac1L\ \mathrm{Hz}$'],
           ['סוף', r'$L$', r'$\lfloor\tfrac N2\rfloor\cdot\tfrac1L$'],
         ]),
+        P('בקורס קוראים להם **מרחב הזמן** ו**מרחב התדר**. זה אותו אות בשתי תצוגות.'),
         P(
           r'הדוגמה מהשיעור הקודם, $\frac12\cos\big(6\pi t+\frac\pi3\big)$: עם $N=10$ הגובה ב-DFT היה $\frac52$, ועם $N=15$ הוא היה $\frac{15}4$. בספקטרום שניהם אותו דבר:',
         ),
@@ -519,6 +520,10 @@ const ch08 = Chapter('ח', 'תדרים וזליגה', [
           Step(r'$T=2$ הוא מחזור: $x(t+2)=x(t)$. זה לא המחזור הקצר ביותר, וזה בסדר. בוחרים $L=2$.'),
           Step(r'התדרים לא ידועים מראש, ולכן לוקחים $N$ גדול מספיק: $N=50$.'),
           Step(
+            r'הדגימות הן ב-$t=\frac{2n}N$:',
+            r'x[n]=\sin^3\big(\tfrac{4\pi n}N\big)+\cos^2\big(\tfrac{6\pi n}N\big)',
+          ),
+          Step(
             'הערכים שאינם אפס:',
             r'\mathcal F_x(0)=1\qquad\mathcal F_x(1)\approx0.75e^{-1.57j}\qquad\mathcal F_x(3)\approx0.56e^{0.46j}',
           ),
@@ -631,7 +636,7 @@ const ch08 = Chapter('ח', 'תדרים וזליגה', [
       ], mark: Mark.definition),
       LessonCard('לקרוא את המספרים', [
         P(
-          r'$2\cos(3\pi t)$ בקטע $[0,1.5]$ עם $N=50$. כאן $fL=2.25$, והציר בקפיצות של $\frac23\ \mathrm{Hz}$:',
+          r'$2\cos(3\pi t)$ בקטע $[0,1.5]$ עם $N=50$. הדגימות הן $x[n]=2\cos(0.09\pi n)$, במרווח $0.03$ שניות. כאן $fL=2.25$, והציר בקפיצות של $\frac23\ \mathrm{Hz}$:',
         ),
         Graph(
           [Trace(r'|\mathcal F_x(f)|', Role.input, _leak15, every: _twoThirds)],
@@ -808,7 +813,9 @@ const ch08 = Chapter('ח', 'תדרים וזליגה', [
         P(r'שני הגדלים הם אותה פונקציה, $|A|=|\mathrm{sinq}_N(\pi(fL-k))|$:'),
         M(r'\mathrm{sinq}_N(t)=\frac{\sin t}{\sin\frac tN}'),
         sinqGraph,
-        P(r'הגבעה באמצע נקראת **האונה הראשית**: מ-$-\pi$ עד $\pi$, בגובה $N$.'),
+        P(
+          r'הגבעה באמצע נקראת **האונה הראשית**: מ-$-\pi$ עד $\pi$, בגובה $N$. ככל שמתרחקים ממנה הגבעות נעשות נמוכות יותר, עד אמצע הדרך לאונה הראשית הבאה. הקו שעובר מעל הפסגות שלהן נקרא **המעטפת**.',
+        ),
         Shot('l17_sinq', 'הרצאה 17, עמוד 2'),
       ], mark: Mark.definition),
       LessonCard('איפה השיא', [
