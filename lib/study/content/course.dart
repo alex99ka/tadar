@@ -6,8 +6,9 @@ import 'ch03_operations.dart';
 import 'ch04_convolution.dart';
 import 'ch06_fourier.dart';
 import 'ch07_dft.dart';
+import 'ch08_leakage.dart';
 
-const _must = Weight.must, _useful = Weight.useful, _bg = Weight.background;
+const _must = Weight.must, _bg = Weight.background;
 
 /// The whole course in study order. Lessons without cards are still being
 /// written and show as such.
@@ -25,15 +26,7 @@ const course = <Chapter>[
   ]),
   ch06,
   ch07,
-  Chapter('ח', 'תדרים וזליגה', [
-    Lesson(44, 'ממקום k לתדר', _must, 'הרצאות 14–15'),
-    Lesson(45, 'אמפליטודה, פאזה ו-DC כפול', _must, 'הרצאה 15'),
-    Lesson(46, 'לבחור N ו-L', _must, 'הרצאה 16'),
-    Lesson(47, 'מהי זליגה', _must, 'הרצאות 17–18'),
-    Lesson(48, 'למה זליגה קורית', _must, 'הרצאות 17–18'),
-    Lesson(49, 'איזה גרף נכון', _must, 'הרצאה 18, מבחן 2026 ב'),
-    Lesson(50, 'למנוע זליגה', _useful, 'הרצאה 18'),
-  ]),
+  ch08,
   Chapter('ט', 'מערכות', [
     Lesson(51, 'מערכת וליניאריות', _must, 'הרצאות 19–20'),
     Lesson(52, 'קביעות בזמן', _must, 'הרצאה 20'),

@@ -575,6 +575,152 @@ void main() {
     }
   });
 
+  test('chapter ח', () {
+    // The course's spectrum from the definition: (2/N)·F[k] at k/L.
+    C at(Wave x, double L, int n, int k) =>
+        dft([for (var i = 0; i < n; i++) x(i * L / n)], k) * c(2 / n);
+    int peak(Wave x, double L, int n) {
+      final a = [for (var k = 0; k <= n ~/ 2; k++) at(x, L, n, k).abs];
+      return a.indexOf(a.reduce(max));
+    }
+
+    bool clean(Wave x, double L, int n) =>
+        [
+          for (var k = 0; k <= n ~/ 2; k++)
+            if (at(x, L, n, k).abs > 1e-6) k,
+        ].length ==
+        1;
+    Wave cosine(double f, [double a = 1, double p = 0]) =>
+        (t) => a * cos(2 * pi * f * t + p);
+
+    value('bin-k', c(peak(cosine(3), 2, 20)));
+    value('bin-f', c(10 / 4), unit: 'Hz');
+    expect(peak(cosine(2.5), 4, 64), 10);
+    value('bin-height', c((at(cosine(2, 3), 1, 20, 2) * c(20 / 2)).abs));
+    value('bin-phase', c(at(cosine(2, 1, -pi / 4), 1, 12, 2).angle));
+    value('bin-minn', c([for (var n = 1; n < 40; n++) n].firstWhere((n) => n / 2 > 2 * 3)));
+    value('bin-mirror', at(cosine(3, 0.5, pi / 3), 1, 10, 7) * c(5));
+
+    value('sp-amp', c(at(cosine(5, 3, pi / 6), 1, 40, 5).abs));
+    value('sp-dc', at((t) => 2 + cos(2 * pi * t), 1, 10, 0));
+    value('sp-dc-back', c(3 / 2));
+    _only('sp-from-f', (o) {
+      final f = [
+        for (var n = 0; n < 50; n++) texValue(_bare(o), vars: {'t': c(n * 2 / 50)}).re,
+      ];
+      return dft(f, 4).near(c(0, -25));
+    });
+    value('sp-end', c((50 / 2) / 2), unit: 'Hz');
+    _only('sp-read', (o) {
+      double x(double t) => texValue(_bare(o), vars: {'t': c(t)}).re;
+      return at(x, 2, 20, 0).near(c(1)) && at(x, 2, 20, 2).near(c(0, -0.75));
+    });
+
+    // Both frequencies on the axis, and below half the rate.
+    bool fits(List<double> f, num L, [num n = 1e9]) =>
+        f.every((f) => (f * L - (f * L).round()).abs() < 1e-9) && 2 * f.last * L < n;
+    _only('nl-l', (o) => !fits([2, 3], double.parse(o)));
+    value('nl-minn', c([for (var n = 1; n < 99; n++) n].firstWhere((n) => fits([2, 3], 4, n))));
+    value(
+      'nl-maxl',
+      c([for (var l = 1; l < 99; l++) l].lastWhere((l) => fits([0.5, 0.75], l, 40))),
+    );
+    words('nl-step', r'$L=10$');
+    words('nl-band', r'$\cos^5(\pi t)$');
+    expect(freqs((t) => pow(cos(pi * t), 5) * 1.0, 2), [0.5, 1.5, 2.5]);
+    words('nl-double', 'צפוף פי 2, ונגמר בחצי מהתדר');
+
+    _only('leak-when', (o) {
+      final L = double.parse(RegExp(r',([\d.]+)\]').firstMatch(o)![1]!);
+      return clean(cosine(2.5), L, 60);
+    });
+    value('leak-peak', c(peak(cosine(1.7), 2, 50) / 2), unit: 'Hz');
+    words('leak-n', 'נשארת כמעט אותו דבר');
+    for (var k = 0; k < 6; k++) {
+      final few = at(cosine(1.5, 2), 1.5, 50, k).abs, many = at(cosine(1.5, 2), 1.5, 500, k).abs;
+      expect(few, closeTo(many, 0.05));
+    }
+    words('leak-two', 'רק הגל של 3 Hz');
+    expect([clean(cosine(1.2), 2.5, 60), clean(cosine(3), 2.5, 60)], [true, false]);
+    _only('leak-axis', (o) => double.parse(o.split(' ').first) * 4 % 1 != 0);
+    words('leak-what', 'בספקטרום מופיעים תדרים שלא נמצאים באות');
+
+    words('why-seam', 'יש קפיצה בכל תפר');
+    value('why-peak', c(peak(cosine(4.3), 1, 60)));
+    C sumA(double fl, int k, int n) =>
+        [for (var i = 0; i < n; i++) e(2 * pi * (fl - k) / n * i)].reduce((a, b) => a + b);
+    value('why-zero', c(sumA(3, 5, 20).abs));
+    value('why-half', c(sumA(0.5, 0, 3).abs));
+    value('why-top', c(60 / 2 / 2), unit: 'Hz');
+    double gap(double fl, int k) =>
+        at(cosine(fl), 1, 400, k).angle - at(cosine(fl), 1, 400, k + 1).angle;
+    _only('why-phase', (o) => (texValue(_bare(o)).re - gap(6.4, 6)).abs() < 0.3);
+
+    double exam(double t) => 4 * pow(cos(1.2 * pi * t), 2) + 2 * pow(cos(3 * pi * t), 2) - 3.0;
+    expect(sameWave(exam, (t) => 2 * cos(2.4 * pi * t) + cos(6 * pi * t)), isTrue);
+    expect([clean(cosine(1.2), 5, 100), clean(cosine(3), 5, 100)], [true, true]);
+    words('pick-five', 'שני קווים נקיים');
+    expect([clean(cosine(1.5), 3, 100), clean(cosine(2), 3, 100)], [false, true]);
+    words('pick-three', 'גבעה סביב 1.5 וקו נקי ב-2');
+    words('pick-end', r'$L=10$');
+    expect(100 / 2 / 10, 5);
+    words('pick-height', 'קצת פחות מ-2');
+    expect(peak(cosine(1.2, 2), 4, 100), 5);
+    expect(at(cosine(1.2, 2), 4, 100, 5).abs, closeTo(1.87, 0.005));
+    value('pick-zero', at(exam, 10, 100, 0));
+    _only('pick-l', (o) {
+      final L = double.parse(o);
+      return clean(cosine(1), L, 60) && !clean(cosine(2.5), L, 60);
+    });
+    // The two pictures of the exam: (iii) for L = 4, (iv) for L = 10.
+    expect([clean(cosine(1.2), 4, 100), clean(cosine(3), 4, 100)], [false, true]);
+    expect([clean(cosine(1.2), 10, 100), clean(cosine(3), 10, 100)], [true, true]);
+
+    double w(int n, int size) => 0.54 - 0.46 * cos(2 * pi * n / (size - 1));
+    value('win-edge', c(w(0, 100)));
+    value('win-middle', c(w(50, 101)));
+    words('win-reason', 'הוא מקטין את הקפיצה בתפר של ההמשכה המחזורית');
+    words('win-cost', 'הוא מתרחב לשלושה קווים והשיא יורד');
+    words('win-long', r'הקפיצה בציר היא רק $\frac1{21}\ \mathrm{Hz}$');
+    double seam(double L) => (cosine(1.5, 2)(L) - 2).abs();
+    _only(
+      'win-near',
+      (o) => ['3.9', '3', '3.6', '1'].every((p) => seam(double.parse(o)) <= seam(double.parse(p))),
+    );
+
+    // The numbers in the worked examples.
+    void near(num got, num want, [double by = 0.006]) => expect(got, closeTo(want, by));
+    final wave = cosine(1.5, 2);
+    for (final (k, a) in [(1, 0.42), (2, 1.83), (3, 0.58), (4, 0.25)]) {
+      near(at(wave, 1.5, 50, k).abs, a);
+    }
+    near(at(wave, 1.5, 50, 2).angle, 0.71);
+    near(at(wave, 1.5, 50, 3).angle, -2.16);
+    near(at(wave, 3, 50, 4).abs, 1.21);
+    near(at(wave, 3, 50, 5).abs, 1.33);
+    near(at(wave, 3.9, 70, 6).abs, 1.92);
+    near(6 / 3.9, 1.54);
+    near(at(wave, 3.9, 70, 5).abs, 0.34);
+    near(at(wave, 3.9, 70, 7).abs, 0.25);
+    near(at(wave, 21, 200, 31).abs, 1.27, 0.015);
+    near(at(wave, 21, 200, 32).abs, 1.27, 0.015);
+    C hammed(int k) =>
+        dft([for (var n = 0; n < 100; n++) w(n, 100) * wave(n * 2 / 100)], k) * c(2 / 100);
+    near(hammed(3).abs, 1.07);
+    near(hammed(2).abs, 0.46);
+    near(hammed(4).abs, 0.46);
+    double third(double t) => pow(sin(2 * pi * t), 3) + pow(cos(3 * pi * t), 2) * 1.0;
+    expect(at(third, 2, 50, 0).near(c(1)), isTrue);
+    expect(at(third, 2, 50, 2).near(c(0, -0.75)), isTrue);
+    near(at(third, 2, 50, 6).abs, 0.56);
+    near(at(third, 2, 50, 6).angle, 0.46);
+    double exam25(double t) => sin(pi * t + pi / 4) * cos(pi * t / 4 - pi / 2);
+    expect(at(exam25, 16, 24, 6).near(e(pi / 4) * c(0.5)), isTrue);
+    expect(at(exam25, 16, 24, 10).near(e(-3 * pi / 4) * c(0.5)), isTrue);
+    expect([for (var l = 1; l < 99; l++) l].lastWhere((l) => fits([3 / 8, 5 / 8], l, 24)), 16);
+    expect(peak(exam25, 24, 24), 9);
+  });
+
   /// Lesson 19's own questions are checked in content_test.dart.
   test('no question was left out', () {
     final others = lessonAt(19).questions.map((q) => q.id).toSet()
@@ -668,7 +814,8 @@ void main() {
       r'\sum_{n=0}^{N-1}x[n]', r'\sin\frac{\pi k\cdot4}{12}', r'\frac{N-1}2', //
       '2x', r'3\theta', r'5\theta', r'x\big(\tfrac\pi2\big)', //
       r'2\,\mathrm{Re}(z)', r'\tan\theta', r'e^z', r'\mathrm{Arg}(e^{tj})', r'\frac{|y|}{|x|}', //
-      r'x_1[0]x_2[1]+x_1[1]x_2[0]', r'-x_2[-3]', r'x_1[0]x_2[0]',
+      r'x_1[0]x_2[1]+x_1[1]x_2[0]', r'-x_2[-3]', r'x_1[0]x_2[0]', //
+      r'\frac{aN}2e^{\varphi j}', r'\frac{aN}2', r'\pi\big(1-\frac1N\big)',
     };
     var held = 0;
     final wrong = <String>[];

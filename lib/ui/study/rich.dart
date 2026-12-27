@@ -9,6 +9,7 @@ import '../../study/content/terms.dart';
 import '../../study/model.dart';
 import '../theme.dart';
 import 'notebook.dart';
+import 'plots.dart' show ltr;
 import 'term_sheet.dart';
 
 /// Maths inside a Hebrew line stays left to right. Inside a paragraph the
@@ -147,7 +148,10 @@ class _RichState extends State<Rich> {
     );
   }
 
+  static final _hertz = RegExp(r'\d[\d.,]* k?Hz');
+
   List<InlineSpan> _words(String text, TextStyle style) {
+    text = text.replaceAllMapped(_hertz, (m) => ltr(m[0]!));
     if (!widget.links) return [TextSpan(text: text, style: style)];
     final plum = Pens.of(context).plum;
     final out = <InlineSpan>[];
