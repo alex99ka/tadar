@@ -52,8 +52,12 @@ double _delayArg(double f, List<double> k) => arg(cos(2 * pi * f * k[0]), -sin(2
 double _delay2(double f, List<double> _) => _arg(const Sig([0, 0, 1]), f);
 String _delaySay(List<double> k) {
   final d = k[0].round(), jumps = (d + 1) ~/ 2;
+  // An odd delay jumps for the last time at f=1/2 itself, where the drawing ends.
+  final where = d == 1
+      ? r'בדיוק בקצה, ב-$f=\frac12$'
+      : 'הראשונה ב-\$f=\\frac1{${2 * d}}\$${d.isOdd ? r', והאחרונה בדיוק בקצה, ב-$f=\frac12$' : ''}';
   return 'השיפוע \$-${2 * d}\\pi\$. ${jumps == 1 ? 'קפיצה אחת' : '$jumps קפיצות'} '
-      'של \$2\\pi\$, הראשונה ב-\$f=\\frac1{${2 * d}}\$.';
+      'של \$2\\pi\$, $where.';
 }
 
 double folded(double f) => (f - f.round()).abs();
