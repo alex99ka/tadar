@@ -1139,6 +1139,38 @@ void main() {
     expect([kind(mean), kind(diff), kind(third)], ['Low-Pass', 'High-Pass', 'Low-Pass']);
   });
 
+  test('the drawings of the concepts', () {
+    List<Sig> drawn(String id) => [for (final r in (termById(id).example as Stems).rows) r.sig];
+    void same(Sig a, Sig b) {
+      for (var n = -12; n < 20; n++) {
+        expect(a[n], closeTo(b[n], 1e-9));
+      }
+    }
+
+    same(drawn('triangle').single, conv(rect(0, 3), rect(-2, 1)));
+    expect(termById('triangle').tex, contains(r'\{1,2,\underset{\uparrow}{3},4,3,2,1\}'));
+    final [a, b, both] = drawn('convolution');
+    same(both, conv(a, b));
+    final [x, h, y] = drawn('lti');
+    same(y, conv(x, h));
+    final [rough, smooth] = drawn('moving-average');
+    for (var n = 0; n < 12; n++) {
+      expect(smooth[n], (rough[n] + rough[n - 1]) / 2);
+    }
+    final [e1, e2] = drawn('energy');
+    expect(e2.v, [for (final v in e1.v) v * v]);
+    expect(_sum((k) => e2[k], 0, 3), 7);
+    same(drawn('impulse-response').last, const Sig([2, 3]));
+    same(drawn('fir').single, const Sig([1, -2, 1]));
+    final [short, long] = drawn('periodic-extension');
+    for (var n = -3; n < 6; n++) {
+      expect(long[n], short[n % 3]);
+    }
+    expect(drawn('causal-signal').single.v.take(3), everyElement(0));
+    final d = drawn('duration').single;
+    expect([d.start, d.end, d.v.length], [-3, 4, 8]);
+  });
+
   /// Lesson 19's own questions are checked in content_test.dart.
   test('no question was left out', () {
     final others = lessonAt(19).questions.map((q) => q.id).toSet()

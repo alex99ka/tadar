@@ -544,7 +544,7 @@ const terms = <Term>[
     'אות משולש',
     forms: ['אות משולש'],
     short: 'מה שיוצא מקונבולוציה של שני חלונות באותו אורך.',
-    tex: r'\{\underset{\uparrow}{1},1,1\}*\{\underset{\uparrow}{1},1,1\}=\{\underset{\uparrow}{1},2,3,2,1\}',
+    tex: r'\mathrm{rect}_0^3*\mathrm{rect}_{-2}^1=\{1,2,\underset{\uparrow}{3},4,3,2,1\}',
     lesson: 20,
     example: Stems([
       StemRow(r'x', Sig([1, 2, 3, 4, 3, 2, 1], -2), Role.output),
