@@ -33,7 +33,11 @@ Claude" export without an API. Built in stages, see TASKS.md.
   three hour clock (`Progress.sitting`, survives a restart) and the self-marking. A new
   solution needs its check in `answers_test.dart` ("the past papers").
 - The repo is private (notebook + past papers), so in-app updates can't work
-  without a token: Settings links to the releases page. Trial builds are tagged
+  without a token: a new APK is passed on by hand. Friends get it through
+  Settings → share (`share_app.dart`), so no text may assume who is reading.
+- Dr. Boaz Cohen is credited at the end of the home screen (asked for 27.12.2026). Keep it.
+- **Progress never leaves the phone** (decided 27.12.2026): no sign-in, no sync, no
+  internet permission, `allowBackup=false`. Trial builds are tagged
   `trial-*`, which doesn't start the release workflow. Never 1.0.0 without "שחרר".
 - `lib/study/review.dart` + `progress.dart` hold the spaced review; `reminder.dart`
   books a notification a day until the exam (60 at most) on the device.

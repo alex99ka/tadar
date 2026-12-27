@@ -13,8 +13,8 @@ abstract final class AppConfig {
   static final connected = DefaultFirebaseOptions.web.projectId != 'REPLACE';
 
   /// Where the releases live: owner/repo. Private (it holds the notebook and
-  /// the past papers), so the app can't fetch updates by itself: Settings
-  /// opens the releases page, where the signed-in browser downloads the APK.
+  /// the past papers), so the app can't fetch updates by itself: a new
+  /// APK is passed on by hand.
   static const githubRepo = 'alex99ka/tadar';
 
   /// The home server's API (Tailscale Funnel URL), or empty when the app has no server.

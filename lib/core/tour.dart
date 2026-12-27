@@ -116,7 +116,7 @@ final fullTour = <TourStep>[
   ),
   const TourStep(
     'עדכונים',
-    'כאן רואים איזו גרסה מותקנת, ומכאן עוברים לדף הגרסאות ב-GitHub.',
+    'כאן רואים איזו גרסה מותקנת.',
     target: 'settings.update',
   ),
   const TourStep(

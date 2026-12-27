@@ -101,6 +101,8 @@ class MainActivity : FlutterFragmentActivity() {
         // own enrollment screen (lib/core/lock.dart waits for the return).
         MethodChannel(messenger, "app/system").setMethodCallHandler { call, result ->
             when (call.method) {
+                // The installed APK, to pass on to a friend.
+                "apkPath" -> result.success(applicationInfo.sourceDir)
                 "enrollBiometrics" -> {
                     val intent = when {
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->

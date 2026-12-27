@@ -1,6 +1,6 @@
 # תדר
 
-A study app for one student and one exam: digital signal processing (MTA,
+A study app for one exam, passed between friends as an APK: digital signal processing (MTA,
 14221501), mid-February 2027. The whole course in 67 ten-minute lessons, with
 crops from the student's own notebook, plots computed from the data, hands-on
 graphs, spaced review and the past papers. Hebrew, works offline. Android.
@@ -12,7 +12,8 @@ past papers.
 
 [Releases](https://github.com/alex99ka/tadar/releases) → the newest APK, from the
 phone's browser while signed in to GitHub. Every build is signed with the same
-key, so a new one installs over the old and progress stays.
+key, so a new one installs over the old and progress stays. Friends get the file from
+Settings → share. Progress stays on each phone.
 
 ## Work on it
 

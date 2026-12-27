@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../core/app_info.dart';
@@ -18,6 +17,7 @@ import '../core/settings_store.dart';
 import '../core/tour.dart';
 import '../study/progress.dart';
 import '../study/reminder.dart';
+import '../study/share_app.dart';
 import 'skeleton.dart';
 
 /// The standard set, in this order: updates, sign-in and security, look,
@@ -165,22 +165,29 @@ class _SettingsPageState extends State<SettingsPage> {
               },
             ),
 
-          _Section('עדכונים'),
+          _Section('האפליקציה'),
           TourTarget(
             'settings.update',
             child: ListTile(
               leading: const Icon(Icons.system_update),
               title: Text('גרסה ${AppInfo.versionLabel}'),
-              subtitle: const Text('גרסאות חדשות מחכות ב-GitHub'),
-              trailing: TextButton(
-                onPressed: () => launchUrl(
-                  Uri.parse('https://github.com/${AppConfig.githubRepo}/releases'),
-                  mode: LaunchMode.externalApplication,
-                ),
-                child: const Text('לדף הגרסאות'),
-              ),
+              subtitle: const Text('גרסה חדשה מתקינים מעל הקיימת, וההתקדמות נשמרת'),
             ),
           ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            ListTile(
+              leading: const Icon(Icons.share_outlined),
+              title: const Text('שיתוף האפליקציה עם חברים'),
+              subtitle: const Text('שולח את קובץ ההתקנה. ההתקדמות נשארת במכשיר הזה'),
+              onTap: () async {
+                final messenger = _messenger;
+                try {
+                  await shareApp();
+                } catch (e) {
+                  showError(messenger, e, 'השיתוף נכשל');
+                }
+              },
+            ),
           ListTile(
             leading: const Icon(Icons.new_releases_outlined),
             title: const Text('מה חדש בגרסה הזו'),

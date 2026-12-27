@@ -17,6 +17,7 @@ import 'package:tadar/study/content/terms.dart';
 import 'package:tadar/study/progress.dart';
 import 'package:tadar/study/review.dart';
 import 'package:tadar/ui/home_screen.dart';
+import 'package:tadar/ui/settings_page.dart';
 import 'package:tadar/ui/study/exam_player.dart';
 import 'package:tadar/ui/study/lesson_player.dart';
 import 'package:tadar/ui/study/term_sheet.dart';
@@ -120,6 +121,11 @@ void shots(Brightness b) {
         await show(t, HomeScreen(key: ValueKey(i), tab: i), b);
         await snap(t, '${b.name}_$name');
       }
+      await show(t, HomeScreen(key: UniqueKey()), b, size: const Size(360, 1900));
+      expect(find.textContaining('ד״ר בועז כהן'), findsOneWidget);
+      await snap(t, '${b.name}_home_all');
+      await show(t, const SettingsPage(), b);
+      await snap(t, '${b.name}_settings');
       await show(t, TermPage(termById('convolution')), b);
       await snap(t, '${b.name}_term');
     });

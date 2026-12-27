@@ -272,6 +272,16 @@ class _LessonsPageState extends State<_LessonsPage> {
             ),
             for (final c in course) _ChapterRows(c, onOpen: _open),
             const SizedBox(height: square),
+            Padding(
+              padding: noteSide,
+              child: Text(
+                'החומר מבוסס על הקורס "מבוא לעיבוד אותות סיפרתי" של ד״ר בועז כהן: '
+                'ההרצאות, המטלות והמבחנים שלו. ההסברים והפתרונות נכתבו לאפליקציה '
+                'ולא נבדקו על ידו.',
+                style: noteText(pens, size: 15, color: pens.muted),
+              ),
+            ),
+            const SizedBox(height: square),
           ],
         );
       },
@@ -437,7 +447,7 @@ class _ReviewPage extends StatelessWidget {
               padding: noteSide,
               child: Text(
                 p.recalls.isEmpty
-                    ? 'כל שאלה שתענה עליה בשיעור תחזור לכאן: אחרי יום, 3 ימים, שבוע ושבועיים. שאלה שטעית בה חוזרת כבר למחרת.'
+                    ? 'כל שאלה משיעור שנלמד חוזרת לכאן: אחרי יום, 3 ימים, שבוע ושבועיים. שאלה שטעית בה חוזרת כבר למחרת.'
                     : due.isEmpty
                     ? 'אין מה לחזור עליו היום.'
                     : due.length == 1

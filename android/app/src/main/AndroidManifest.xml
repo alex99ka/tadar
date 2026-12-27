@@ -1,20 +1,24 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Fingerprint unlock through local_auth. -->
-    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
-    <!-- Pushes, update progress, reminders (and rescheduling after a reboot). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Everything stays on the phone: no internet, no installing, no lock. The
+         unused plugins of the shared core ask for these; turned down here. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove"/>
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove"/>
+    <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" tools:node="remove"/>
+    <uses-permission android:name="com.google.android.providers.gsf.permission.READ_GSERVICES" tools:node="remove"/>
+    <!-- Reminders, and booking them again after a reboot. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- The daily reminder at its exact time. Granted without asking; Google Play
          allows it only to alarm and calendar apps, and this one isn't there. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
-    <!-- The in-app updater: hands a verified build to the system installer, and on
-         Android 12+ installs it in the background, fetched over Wi-Fi only. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+    <!-- allowBackup: the progress isn't copied to the Google account either. -->
     <application
+        android:allowBackup="false"
         android:label="תדר"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
@@ -61,19 +65,6 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
             </intent-filter>
-        </receiver>
-        <!-- Home screen widgets (HomeWidgets.kt; data from lib/core/home_widgets.dart). -->
-        <receiver android:name=".SummaryWidget" android:label="סיכום" android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_summary_info" />
-        </receiver>
-        <receiver android:name=".QuickAddWidget" android:label="הוספה מהירה" android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_add_info" />
         </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
