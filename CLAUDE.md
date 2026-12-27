@@ -36,7 +36,7 @@ Claude" export without an API. Built in stages, see TASKS.md.
   without a token: a new APK is passed on by hand. Friends get it through
   Settings → share (`share_app.dart`), so no text may assume who is reading.
 - Dr. Boaz Cohen is credited at the end of the home screen (asked for 27.12.2026). Keep it.
-- **Progress never leaves the phone** (decided 27.12.2026): no sign-in, no sync, no
+- **Progress never leaves the device** (decided 27.12.2026): no sign-in, no sync, no
   internet permission, `allowBackup=false`. Trial builds are tagged
   `trial-*`, which doesn't start the release workflow. Never 1.0.0 without "שחרר".
 - `lib/study/review.dart` + `progress.dart` hold the spaced review; `reminder.dart`
@@ -44,4 +44,10 @@ Claude" export without an API. Built in stages, see TASKS.md.
 - `lib/study/pace.dart` says how the work stands against the plan (all lessons until ten
   days before the exam, then the papers), counted from `Progress.start`, the first day
   the app was opened. Behind means missing this morning, not tonight.
+- Windows (`windows/runner/main.cpp`, `installer/app.iss`): one copy at a time;
+  Impeller is off because it held the window up for five seconds on every start;
+  Windows drops scheduled notifications until the app has shown one by itself
+  (`_introduce` in `reminder.dart`). Don't start `tadar.exe` or the installer from
+  Claude's own shell: it runs inside Claude's package, so the app gets a private
+  registry, private data and Claude's notification identity. Use a Terminal tab.
 - No homelab server: reminders are local, `server/` was dropped from the starter.

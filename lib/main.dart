@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'config.dart';
@@ -93,6 +94,7 @@ class App extends StatefulWidget {
 }
 
 class _AppState extends State<App> {
+  final _navigator = GlobalKey<NavigatorState>();
   late final _lifecycle = AppLifecycleListener(
     // Left open since yesterday: other questions wait today.
     onResume: Progress.instance.refresh,
@@ -117,6 +119,10 @@ class _AppState extends State<App> {
       builder: (context, _) => MaterialApp(
         title: AppConfig.name,
         debugShowCheckedModeBanner: false,
+        navigatorKey: _navigator,
+        // A mouse drags pages and the course map the way a finger does.
+        scrollBehavior: const MaterialScrollBehavior()
+            .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
         theme: appTheme(Brightness.light),
         darkTheme: appTheme(Brightness.dark),
         themeMode: SettingsStore.instance.themeMode,
@@ -133,7 +139,13 @@ class _AppState extends State<App> {
               return false; // Firebase never started
             }
           },
-          child: UndoKeys(child: TourLayer(child: screens!)),
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  _navigator.currentState?.maybePop(),
+            },
+            child: UndoKeys(child: TourLayer(child: screens!)),
+          ),
         ),
       ),
     );

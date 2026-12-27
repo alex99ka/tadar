@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -19,6 +21,7 @@ import '../study/progress.dart';
 import '../study/reminder.dart';
 import '../study/share_app.dart';
 import 'skeleton.dart';
+import 'study/notebook.dart' show widest;
 
 /// The standard set, in this order: updates, sign-in and security, look,
 /// notifications, help, data, account. A new app adds its own section above
@@ -104,9 +107,16 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final user = AppConfig.connected ? FirebaseAuth.instance.currentUser : null;
+    final screen = MediaQuery.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('הגדרות')),
       body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          max(0, (screen.size.width - widest) / 2),
+          0,
+          max(0, (screen.size.width - widest) / 2),
+          screen.padding.bottom,
+        ),
         children: [
           _Section('לימוד'),
           ListenableBuilder(
@@ -130,7 +140,7 @@ class _SettingsPageState extends State<SettingsPage> {
               );
             },
           ),
-          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+          if (remindersWork)
             ListenableBuilder(
               listenable: Progress.instance,
               builder: (context, _) {
@@ -163,6 +173,16 @@ class _SettingsPageState extends State<SettingsPage> {
                   },
                 );
               },
+            ),
+
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+            const ListTile(
+              leading: Icon(Icons.keyboard_outlined),
+              title: Text('מקלדת'),
+              subtitle: Text(
+                'חץ שמאלה לעמוד הבא וימינה לקודם. מספר בוחר תשובה, '
+                'Enter ממשיך, Esc סוגר.',
+              ),
             ),
 
           _Section('האפליקציה'),
@@ -262,11 +282,6 @@ class _SettingsPageState extends State<SettingsPage> {
               leading: const Icon(Icons.notifications_active_outlined),
               title: const Text('התראות במכשיר הזה'),
               onTap: () async => _say(await enableWebNotifications()),
-            ),
-          if (defaultTargetPlatform == TargetPlatform.windows && !kIsWeb)
-            const ListTile(
-              leading: Icon(Icons.info_outline),
-              title: Text('במחשב יש רק התראות של האפליקציה עצמה'),
             ),
           if (user != null)
             StreamBuilder<Map<String, bool>>(

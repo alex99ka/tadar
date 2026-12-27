@@ -46,8 +46,9 @@ class Progress extends ChangeNotifier {
   /// Paper → how many minutes it took.
   final took = <String, int>{};
 
-  /// The daily reminder, in minutes after midnight. Null is off.
-  int? remindAt = 19 * 60;
+  /// The daily reminder, in minutes after midnight. Null is off, as it is on
+  /// the PC until asked for: only the phone asks for permission first.
+  int? remindAt = defaultTargetPlatform == TargetPlatform.android ? 19 * 60 : null;
 
   static final _byId = {
     for (final l in lessons)

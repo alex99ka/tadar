@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../core/tour.dart';
@@ -129,7 +131,8 @@ class _LessonsPageState extends State<_LessonsPage> {
         final goal = pace == null || pace.onPapers ? null : pace.goal;
         return NotePage(
           children: [
-            SizedBox(height: MediaQuery.paddingOf(context).top),
+            // A window has no status bar to keep clear of, only its own edge.
+            SizedBox(height: max(MediaQuery.paddingOf(context).top, square / 2)),
             Padding(
               padding: const EdgeInsetsDirectional.only(start: margin + 10, end: 6),
               child: Row(

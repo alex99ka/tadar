@@ -3,6 +3,8 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <algorithm>
+
 #include "resource.h"
 
 namespace {
@@ -134,10 +136,19 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
+  // In the middle of the screen, inside what the taskbar leaves of it.
+  MONITORINFO screen = {sizeof(screen)};
+  GetMonitorInfo(monitor, &screen);
+  const RECT& free = screen.rcWork;
+  const int width =
+      std::min<int>(Scale(size.width, scale_factor), free.right - free.left);
+  const int height =
+      std::min<int>(Scale(size.height, scale_factor), free.bottom - free.top);
+
   HWND window = CreateWindow(
       window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
+      free.left + (free.right - free.left - width) / 2,
+      free.top + (free.bottom - free.top - height) / 2, width, height,
       nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
@@ -204,6 +215,14 @@ Win32Window::MessageHandler(HWND hwnd,
         MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                    rect.bottom - rect.top, TRUE);
       }
+      return 0;
+    }
+
+    case WM_GETMINMAXINFO: {
+      // The narrowest page the lessons are checked at, and room for a graph.
+      double scale = FlutterDesktopGetDpiForHWND(hwnd) / 96.0;
+      reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {
+          Scale(400, scale), Scale(600, scale)};
       return 0;
     }
 

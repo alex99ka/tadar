@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../config.dart';
 import '../core/errors.dart';
 import 'progress.dart';
 import 'review.dart';
@@ -45,19 +49,40 @@ String _left(int days) => switch (days) {
 final _plugin = FlutterLocalNotificationsPlugin();
 Future<bool?>? _started;
 
-bool get _here => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+bool get _windows => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+/// Android and Windows ring by themselves, with the app closed.
+bool get remindersWork => _windows || !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 Future<void> _start() => _started ??= _plugin.initialize(
-  settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat')),
+  settings: const InitializationSettings(
+    android: AndroidInitializationSettings('ic_stat'),
+    // Both ids are also in installer/app.iss and windows/runner/main.cpp.
+    windows: WindowsInitializationSettings(
+      appName: AppConfig.name,
+      appUserModelId: 'com.alex99ka.tadar',
+      guid: '805D3226-99F1-43AB-8D15-3FC1C5DFF29F',
+    ),
+  ),
+  // Android opens the app by itself. Here a second copy brings the first
+  // one's window forward and leaves (main.cpp).
+  onDidReceiveNotificationResponse: (_) {
+    if (_windows) Process.start(Platform.resolvedExecutable, const []).ignore();
+  },
 );
 
-/// Hands the phone the current plan in place of the old one.
+/// Hands the device the current plan in place of the old one.
 Future<void> syncReminders() async {
-  if (!_here) return;
+  if (!remindersWork) return;
   try {
     await _start();
     await _plugin.cancelAll();
-    for (final (i, r) in planReminders(Progress.instance, DateTime.now()).indexed) {
+    final p = Progress.instance;
+    if (_windows && (p.remindAt != null || p.sitting != null)) await _introduce();
+    // shortcut: two weeks ahead on the PC, where each one holds the window up
+    // for 10 ms. Opening the app plans the next two.
+    final plan = planReminders(Progress.instance, DateTime.now()).take(_windows ? 14 : 60);
+    for (final (i, r) in plan.indexed) {
       await _plugin.zonedSchedule(
         id: i,
         title: r.title,
@@ -96,11 +121,25 @@ Future<void> syncReminders() async {
   }
 }
 
+/// Windows silently drops whatever an app schedules until the app has shown
+/// one notification by itself. So the first one comes at once.
+Future<void> _introduce() async {
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getBool('introduced') ?? false) return;
+  await _plugin.show(
+    id: 1001,
+    title: 'ההתראות פועלות',
+    body: 'כאן תופיע התזכורת היומית, וגם סוף הזמן בסימולציה של מבחן.',
+  );
+  await prefs.setBool('introduced', true);
+}
+
 /// Asks the phone for permission to notify. True when it is there.
 Future<bool> allowReminders() async {
-  if (!_here) return false;
+  if (!remindersWork) return false;
   try {
     await _start();
+    if (_windows) return true; // it never asks
     return await _plugin
             .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
             ?.requestNotificationsPermission() ??

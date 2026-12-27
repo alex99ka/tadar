@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../study/ask_claude.dart';
 import '../../study/content/course.dart';
@@ -105,7 +106,10 @@ class _LessonPlayerState extends State<LessonPlayer> {
     Progress.instance.answer(q, right: option == q.answer);
   }
 
+  bool _over = false;
   Future<void> _finish() async {
+    if (_over) return; // a second press would close the home screen too
+    _over = true;
     final p = Progress.instance;
     if (widget.lesson case final l?) {
       await p.finish(l);
@@ -147,7 +151,8 @@ class _LessonPlayerState extends State<LessonPlayer> {
     final step = _steps[_at];
     final last = _at == _steps.length - 1;
     final open = step is Question && !_picked.containsKey(step.id);
-    return OpenBook(
+    void on() => last ? _finish() : _pages.turn(context, _at + 1);
+    final book = OpenBook(
       pages: _pages,
       at: _at,
       count: _steps.length,
@@ -168,7 +173,7 @@ class _LessonPlayerState extends State<LessonPlayer> {
               child: const Text('דילוג על השאלה', style: TextStyle(fontSize: 16)),
             )
           : FilledButton(
-              onPressed: last ? _finish : () => _pages.turn(context, _at + 1),
+              onPressed: on,
               child: Text(
                 last
                     ? (widget.lesson == null ? 'סיום' : 'סיום השיעור')
@@ -177,6 +182,19 @@ class _LessonPlayerState extends State<LessonPlayer> {
                     : 'המשך',
               ),
             ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        if (!open)
+          for (final k in [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter])
+            SingleActivator(k, includeRepeats: false): on,
+        // 1 is the first answer, on the top row or the number pad.
+        if (open)
+          for (final (i, o) in _order[step.id]!.indexed)
+            for (final k in [LogicalKeyboardKey.digit1, LogicalKeyboardKey.numpad1])
+              SingleActivator(LogicalKeyboardKey(k.keyId + i)): () => _pick(step, o),
+      },
+      child: book,
     );
   }
 

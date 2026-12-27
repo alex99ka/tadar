@@ -12,7 +12,7 @@ Run from the repo root unless noted. Flutter: `/c/src/flutter/bin/flutter` (not 
 | `firebase.cmd deploy --only firestore:rules --project <id>` | Deploys the rules. Before the release that needs them. |
 | `git tag X.Y.Z && git push --atomic origin main X.Y.Z` | Releases (prerelease for early users). |
 | `gh workflow run promote.yml -f version=X.Y.Z` | Makes a release everyone's, web included. |
-| `MSYS_NO_PATHCONV=1 iscc /Q /DAppVersion=X.Y.Z installer/app.iss` | Builds the Windows installer locally (Git Bash mangles `/Q` without the prefix). |
+| `bash tool/build_windows.sh` | Builds the Windows app and its installer into `dist/`. |
 
 ## Don't
 

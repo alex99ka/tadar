@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import '../theme.dart';
 
@@ -15,7 +16,8 @@ const margin = 32.0;
 /// Where text runs: past the margin line, short of the page's edge.
 const noteSide = EdgeInsetsDirectional.only(start: margin + 10, end: 18);
 
-const _widest = 620.0;
+/// A page on a wide screen is no wider than this.
+const widest = 620.0;
 
 TextStyle noteTitle(Pens p, [double size = 27]) => TextStyle(
   fontSize: size,
@@ -26,6 +28,22 @@ TextStyle noteTitle(Pens p, [double size = 27]) => TextStyle(
 
 TextStyle noteText(Pens p, {Color? color, double size = 17, FontWeight? weight}) =>
     TextStyle(fontSize: size, height: square / size, color: color ?? p.ink, fontWeight: weight);
+
+/// What belongs to the page but sits outside it: over a wide window it stays as
+/// wide as the page.
+class PageWide extends StatelessWidget {
+  const PageWide({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    heightFactor: 1,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: widest),
+      child: child,
+    ),
+  );
+}
 
 /// A squared page that scrolls with what is written on it.
 class NotePage extends StatelessWidget {
@@ -42,7 +60,7 @@ class NotePage extends StatelessWidget {
           child: Align(
             alignment: Alignment.topCenter,
             child: SizedBox(
-              width: min(box.maxWidth, _widest),
+              width: min(box.maxWidth, widest),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [for (final c in children) Snap(child: c)],
@@ -61,7 +79,7 @@ class _Squares extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final line = (size.width + min(size.width, _widest)) / 2 - margin;
+    final line = (size.width + min(size.width, widest)) / 2 - margin;
     final grid = Paint()..color = pens.grid;
     for (var x = line % square; x < size.width; x += square) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
@@ -409,36 +427,38 @@ class DividerTabs extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-          child: SizedBox(
-            height: 54,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final (i, label) in labels.indexed)
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      selected: i == at,
-                      label: label,
-                      excludeSemantics: true,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: Material(
-                          color: i == at ? pens.paper : pens.dividers[i % pens.dividers.length],
-                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(9)),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => onTap(i),
-                            child: SizedBox(
-                              height: i == at ? 54 : 48,
-                              child: Center(
-                                child: Text(
-                                  label,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: pens.ink,
-                                    fontWeight: i == at ? FontWeight.w700 : FontWeight.w500,
+          child: PageWide(
+            child: SizedBox(
+              height: 54,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (i, label) in labels.indexed)
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: i == at,
+                        label: label,
+                        excludeSemantics: true,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Material(
+                            color: i == at ? pens.paper : pens.dividers[i % pens.dividers.length],
+                            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(9)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => onTap(i),
+                              child: SizedBox(
+                                height: i == at ? 54 : 48,
+                                child: Center(
+                                  child: Text(
+                                    label,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      color: pens.ink,
+                                      fontWeight: i == at ? FontWeight.w700 : FontWeight.w500,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -447,8 +467,8 @@ class DividerTabs extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -512,7 +532,8 @@ extension Turn on PageController {
 }
 
 /// The notebook held open: where you are, a page, and one button under it.
-class OpenBook extends StatelessWidget {
+/// With a keyboard, the arrows turn the pages and move along them.
+class OpenBook extends StatefulWidget {
   const OpenBook({
     super.key,
     required this.pages,
@@ -535,7 +556,52 @@ class OpenBook extends StatelessWidget {
   final Widget button;
 
   @override
-  Widget build(BuildContext context) {
+  State<OpenBook> createState() => _OpenBookState();
+}
+
+class _OpenBookState extends State<OpenBook> {
+  final _keys = FocusNode();
+  final _scrolls = <int, ScrollController>{};
+
+  @override
+  void dispose() {
+    _keys.dispose();
+    for (final s in _scrolls.values) {
+      s.dispose();
+    }
+    super.dispose();
+  }
+
+  void _turn(int by) {
+    final to = widget.at + by;
+    if (to >= 0 && to < widget.count) widget.pages.turn(context, to);
+  }
+
+  /// Down the page, in parts of what fits in the window.
+  void _move(double by) {
+    final s = _scrolls[widget.at];
+    if (s == null || !s.hasClients) return;
+    final p = s.position;
+    final to = (p.pixels + by * p.viewportDimension).clamp(0.0, p.maxScrollExtent);
+    s.animateTo(to, duration: const Duration(milliseconds: 120), curve: Curves.easeOut);
+  }
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      // The way the pages lie: a Hebrew book goes on to the left.
+      const SingleActivator(LogicalKeyboardKey.arrowLeft, includeRepeats: false): () => _turn(1),
+      const SingleActivator(LogicalKeyboardKey.arrowRight, includeRepeats: false): () => _turn(-1),
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(0.2),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-0.2),
+      const SingleActivator(LogicalKeyboardKey.pageDown): () => _move(0.85),
+      const SingleActivator(LogicalKeyboardKey.pageUp): () => _move(-0.85),
+    },
+    child: Focus(focusNode: _keys, autofocus: true, child: _book(context)),
+  );
+
+  Widget _book(BuildContext context) {
+    final OpenBook(:at, :count, :action, :button) = widget;
     final pens = Pens.of(context);
     final where = 'עמוד ${at + 1} מתוך $count';
     return Scaffold(
@@ -544,17 +610,19 @@ class OpenBook extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'סגירה',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                  Text(where, style: TextStyle(fontSize: 15, color: pens.muted)),
-                  const Spacer(),
-                  action ?? const SizedBox(height: 48),
-                ],
+              child: PageWide(
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'סגירה',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                    Text(where, style: TextStyle(fontSize: 15, color: pens.muted)),
+                    const Spacer(),
+                    action ?? const SizedBox(height: 48),
+                  ],
+                ),
               ),
             ),
             // The page's top rule, inked over as far as you have read.
@@ -573,21 +641,31 @@ class OpenBook extends StatelessWidget {
             ),
             Expanded(
               child: RepaintBoundary(
-                key: screen,
+                key: widget.screen,
                 child: ColoredBox(
                   color: pens.paper,
                   child: PageView.builder(
-                    controller: pages,
+                    controller: widget.pages,
                     itemCount: count,
-                    onPageChanged: onPage,
-                    itemBuilder: (context, i) => page(i),
+                    onPageChanged: (i) {
+                      // A knob on the last page may have had the keys.
+                      _keys.requestFocus();
+                      widget.onPage(i);
+                    },
+                    itemBuilder: (context, i) => PrimaryScrollController(
+                      controller: _scrolls.putIfAbsent(i, ScrollController.new),
+                      automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+                      child: widget.page(i),
+                    ),
                   ),
                 ),
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-              child: SizedBox(width: double.infinity, child: button),
+              child: PageWide(
+                child: SizedBox(width: double.infinity, child: button),
+              ),
             ),
           ],
         ),

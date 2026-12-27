@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -136,6 +137,47 @@ void shots(Brightness b) {
       await snap(t, '${b.name}_settings');
       await show(t, TermPage(termById('convolution')), b);
       await snap(t, '${b.name}_term');
+    });
+
+    testWidgets('in a window on the PC (${b.name})', (t) async {
+      const size = Size(1000, 820);
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        for (final (i, name) in ['home', 'review', 'exams', 'terms'].indexed) {
+          await show(
+            t,
+            HomeScreen(key: UniqueKey(), tab: i),
+            b,
+            size: size,
+          );
+          await snap(t, '${b.name}_pc_$name');
+        }
+        await show(t, const SettingsPage(), b, size: size);
+        expect(find.text('מקלדת'), findsOneWidget);
+        await snap(t, '${b.name}_pc_settings');
+        final l = lessonAt(19);
+        final cards = 1 + Progress.instance.warmup(l).length;
+        for (final (name, at) in [
+          ('cover', 0),
+          ('card', cards + 1),
+          ('question', cards + l.cards.length),
+        ]) {
+          await show(
+            t,
+            LessonPlayer(l, key: UniqueKey(), start: at, shuffle: false),
+            b,
+            size: size,
+          );
+          await snap(t, '${b.name}_pc_$name');
+        }
+        await t.tap(find.text('שאל את Claude'));
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+        await t.pumpAndSettle();
+        expect(find.text('העתקת התמונה'), findsOneWidget);
+        await snap(t, '${b.name}_pc_ask');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     for (var part = 0; part < 3; part++) {

@@ -8,6 +8,9 @@
 #endif
 #define AppName "תדר"
 #define AppExe "tadar.exe"
+; Both ids are also in lib/study/reminder.dart, the first one in main.cpp.
+#define ModelId "com.alex99ka.tadar"
+#define ToastId "805D3226-99F1-43AB-8D15-3FC1C5DFF29F"
 
 [Setup]
 ; Never change AppId: it is how an update recognises the installed copy.
@@ -36,17 +39,27 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 
+[Languages]
+Name: "he"; MessagesFile: "compiler:Languages\Hebrew.isl"
+
 [Tasks]
 Name: "desktopicon"; Description: "קיצור דרך בשולחן העבודה"
 
 [Files]
 ; The Flutter release bundle, with the Visual C++ runtime copied in by the
 ; workflow so the app starts on a PC that never installed it.
-Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\windows\x64\runner\Release\*"; Excludes: "*.lib,*.exp"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; AppUserModelID: "{#ModelId}"; AppUserModelToastActivatorCLSID: "{#ToastId}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; AppUserModelID: "{#ModelId}"; Tasks: desktopicon
+
+[Registry]
+; Clicking a reminder opens the app when it is closed. The second key is
+; written by the app itself.
+Root: HKCU; Subkey: "Software\Classes\CLSID\{{{#ToastId}}\LocalServer32"; ValueType: string; ValueData: """{app}\{#AppExe}"""
+Root: HKCU; Subkey: "Software\Classes\CLSID\{{{#ToastId}}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#ModelId}"; Flags: dontcreatekey uninsdeletekey
 
 [Run]
 ; Not skipifsilent: the updater's "update now" runs this with /SILENT and the
