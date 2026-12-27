@@ -700,7 +700,8 @@ const ch05 = Chapter('ה', 'מתאם', [
       ),
       Question(
         'eo-bar',
-        r'$x=\{1,\underset{\uparrow}{2},j\}$. מהו $\bar x$, כלומר $\overline{x[-n]}$?',
+        r'מהו $\bar x$, כלומר $\overline{x[-n]}$?',
+        given: [M(r'x=\{1,\underset{\uparrow}{2},j\}')],
         options: [
           r'$\{-j,\underset{\uparrow}{2},1\}$',
           r'$\{j,\underset{\uparrow}{2},1\}$',
@@ -904,7 +905,8 @@ const ch05 = Chapter('ה', 'מתאם', [
       ),
       Question(
         'app-zero',
-        r'$x=\{\underset{\uparrow}{2},-1,3\}$. מה הערך הגדול ביותר של $x\bar{*}x$?',
+        r'מה הערך הגדול ביותר של $x\bar{*}x$?',
+        given: [M(r'x=\{\underset{\uparrow}{2},-1,3\}')],
         options: [r'$14$', r'$16$', r'$6$', r'$4$'],
         answer: 0,
         why: r'השיא הוא ב-0, ושווה לאנרגיה: $4+1+9=14$.',

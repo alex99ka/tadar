@@ -29,6 +29,9 @@ Claude" export without an API. Built in stages, see TASKS.md.
   already has is a shared const (`leakGraph`), not a copy.
 - Never call a line "light" or "dark" in the text: dark mode swaps them. "הדהוי / המלא".
 - Notebook mistakes are taught right and marked `Mark.fix`.
+- `papers.dart` holds the past papers with full solutions; `exam_player.dart` runs the
+  three hour clock (`Progress.sitting`, survives a restart) and the self-marking. A new
+  solution needs its check in `answers_test.dart` ("the past papers").
 - The repo is private (notebook + past papers), so in-app updates can't work
   without a token: Settings links to the releases page. Trial builds are tagged
   `trial-*`, which doesn't start the release workflow. Never 1.0.0 without "שחרר".
