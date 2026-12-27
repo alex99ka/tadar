@@ -12,9 +12,9 @@ abstract final class AppConfig {
   /// no sign-in, no sync (lib/firebase_options.dart still says REPLACE).
   static final connected = DefaultFirebaseOptions.web.projectId != 'REPLACE';
 
-  /// Where the releases live: owner/repo. Private (it holds the notebook and
-  /// the past papers), so the app can't fetch updates by itself: a new
-  /// APK is passed on by hand.
+  /// Where the releases live: owner/repo. Public since 27.12.2026.
+  /// The app has no internet permission, so Settings only opens the page and
+  /// a new version is installed from there.
   static const githubRepo = 'alex99ka/tadar';
 
   /// The home server's API (Tailscale Funnel URL), or empty when the app has no server.

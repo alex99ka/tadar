@@ -30,7 +30,8 @@ class Progress extends ChangeNotifier {
 
   /// Lesson number or chapter letter → where it was left in the middle.
   final places = <String, Place>{};
-  DateTime exam = DateTime(2027, 2, 14);
+  static final _examDay = DateTime(2027, 2, 14);
+  DateTime exam = _examDay;
 
   /// The day the plan is counted from: the first one the app was opened.
   int? start;
@@ -117,6 +118,75 @@ class Progress extends ChangeNotifier {
     'took': took,
     if (sitting case (final paper, final start)) 'sitting': [paper, start.toIso8601String()],
   };
+
+  /// What another device can go on from. The reminder and a running clock
+  /// belong to this one.
+  String toFile() => jsonEncode({
+    'tadar': 1,
+    ...toJson()
+      ..remove('remindAt')
+      ..remove('sitting'),
+  });
+
+  /// Reads such a file, which may have been through anything on the way.
+  /// Throws a [FormatException] on whatever isn't one.
+  static Progress parse(String text) {
+    try {
+      final j = jsonDecode(text) as Map<String, dynamic>;
+      if (j['tadar'] != 1) throw const FormatException();
+      final p = Progress._()..read(j);
+      p.done.removeWhere((n) => n < 1 || n > lessons.length);
+      p.recalls.removeWhere((_, r) => r.box < 0 || r.box >= reviewSteps.length);
+      p.quizzes.removeWhere((_, q) => q.$1 < 0 || q.$1 > q.$2 || q.$2 == 0);
+      p.places.removeWhere((_, place) => place.at < 0);
+      p.marks.removeWhere((_, share) => share < 0 || share > 1);
+      return p;
+    } catch (_) {
+      throw const FormatException('not a progress file');
+    }
+  }
+
+  /// Adds what was learned on another device, and loses nothing learned here.
+  /// Of two answers to a question the later one counts, of two quizzes the
+  /// better one, of two places in a lesson the further one, and of two goes at
+  /// a paper the one with more parts marked.
+  Future<void> merge(Progress o, {DateTime? now}) {
+    bool over(Progress p, String key) =>
+        p.quizzes.containsKey(key) || p.done.contains(int.tryParse(key));
+    // A lesson finished on one of the two is no longer in the middle.
+    places.removeWhere((key, _) => over(o, key) && !over(this, key));
+    for (final MapEntry(:key, :value) in o.places.entries) {
+      if (over(this, key) && !over(o, key)) continue;
+      if (value.at > (places[key]?.at ?? -1)) places[key] = value;
+    }
+    done.addAll(o.done);
+    for (final MapEntry(:key, value: r) in o.recalls.entries) {
+      final mine = recalls[key];
+      // On the same day: the one that comes back sooner.
+      if (mine == null || r.asked > mine.asked || r.asked == mine.asked && r.due < mine.due) {
+        recalls[key] = r;
+      }
+    }
+    for (final MapEntry(:key, value: q) in o.quizzes.entries) {
+      final mine = quizzes[key];
+      if (mine == null || q.$1 * mine.$2 > mine.$1 * q.$2) quizzes[key] = q;
+    }
+    for (final paper in papers.where((p) => p.id != sitting?.$1)) {
+      final parts = paper.worth.keys;
+      int seen(Progress p) =>
+          2 * parts.where(p.marks.containsKey).length + (p.took.containsKey(paper.id) ? 1 : 0);
+      if (seen(o) <= seen(this)) continue;
+      for (final part in parts) {
+        marks.remove(part);
+        if (o.marks[part] case final share?) marks[part] = share;
+      }
+      took.remove(paper.id);
+      if (o.took[paper.id] case final minutes?) took[paper.id] = minutes;
+    }
+    if (o.start case final first?) start = min(start ?? first, first);
+    // Also pulls in what would come up after the exam, and saves.
+    return setExam(exam == _examDay ? o.exam : exam, now: now);
+  }
 
   /// The date may have changed since the screens were drawn.
   void refresh() => notifyListeners();

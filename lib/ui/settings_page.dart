@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../core/app_info.dart';
@@ -20,6 +21,7 @@ import '../core/tour.dart';
 import '../study/progress.dart';
 import '../study/reminder.dart';
 import '../study/share_app.dart';
+import '../study/transfer.dart';
 import 'skeleton.dart';
 import 'study/notebook.dart' show widest;
 
@@ -104,6 +106,45 @@ class _SettingsPageState extends State<SettingsPage> {
           ];
   }
 
+  Future<void> _openProgress() async {
+    final messenger = _messenger;
+    try {
+      final other = await pickProgress();
+      if (other == null || !mounted) return;
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('להוסיף את ההתקדמות מהקובץ?'),
+          content: Text(
+            'שיעורים שהסתיימו: ${other.done.length}\n'
+            'שאלות שנענו: ${other.recalls.length}\n\n'
+            'מה שנלמד במכשיר הזה נשאר.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('ביטול')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('הוספה')),
+          ],
+        ),
+      );
+      if (yes != true) return;
+      await Progress.instance.merge(other);
+      await syncReminders();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'ההתקדמות נוספה. שיעורים שהסתיימו בסך הכול: ${Progress.instance.done.length}',
+          ),
+        ),
+      );
+    } on FormatException {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('זה לא קובץ התקדמות של תדר. שום דבר לא השתנה.')),
+      );
+    } catch (e) {
+      showError(messenger, e, 'הקובץ לא נפתח');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = AppConfig.connected ? FirebaseAuth.instance.currentUser : null;
@@ -185,13 +226,55 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
 
+          if (!kIsWeb) ...[
+            _Section('מעבר בין מכשירים'),
+            ListTile(
+              leading: const Icon(Icons.upload_file_outlined),
+              title: const Text('שמירת ההתקדמות לקובץ'),
+              subtitle: Text(
+                defaultTargetPlatform == TargetPlatform.windows
+                    ? 'שולחים את הקובץ לטלפון, ופותחים אותו שם מההגדרות'
+                    : 'שולחים את הקובץ למחשב, ופותחים אותו שם מההגדרות',
+              ),
+              onTap: () async {
+                final messenger = _messenger;
+                try {
+                  if (await saveProgress() && defaultTargetPlatform == TargetPlatform.windows) {
+                    messenger.showSnackBar(const SnackBar(content: Text('ההתקדמות נשמרה בקובץ')));
+                  }
+                } catch (e) {
+                  showError(messenger, e, 'השמירה נכשלה');
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.file_open_outlined),
+              title: const Text('פתיחת קובץ התקדמות'),
+              subtitle: const Text('מוסיף את מה שנלמד במכשיר השני. מה שנלמד כאן נשאר'),
+              onTap: _openProgress,
+            ),
+          ],
+
           _Section('האפליקציה'),
           TourTarget(
             'settings.update',
             child: ListTile(
               leading: const Icon(Icons.system_update),
               title: Text('גרסה ${AppInfo.versionLabel}'),
-              subtitle: const Text('גרסה חדשה מתקינים מעל הקיימת, וההתקדמות נשמרת'),
+              subtitle: const Text(
+                'לחיצה פותחת את דף הגרסאות. גרסה חדשה מתקינים מעל הקיימת, וההתקדמות נשמרת',
+              ),
+              onTap: () async {
+                final messenger = _messenger;
+                try {
+                  await launchUrl(
+                    Uri.https('github.com', '/${AppConfig.githubRepo}/releases'),
+                    mode: LaunchMode.externalApplication,
+                  );
+                } catch (e) {
+                  showError(messenger, e, 'הדף לא נפתח');
+                }
+              },
             ),
           ),
           if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
