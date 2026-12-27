@@ -24,7 +24,10 @@ Claude" export without an API. Built in stages, see TASKS.md.
   whole; `tool/check_material.py` recomputes every number in the material.
 - **Inline formulas in Hebrew lines**: Flutter orders them backwards. `Rich` fixes it
   (`test/rich_test.dart`). Always write text with `$...$` through `Rich`.
-- A concept in `terms.dart` links itself wherever it appears.
+- A concept in `terms.dart` links itself wherever it appears. Its `example` is required:
+  a drawing if it can be drawn, otherwise a small worked example. A graph a lesson
+  already has is a shared const (`leakGraph`), not a copy.
+- Never call a line "light" or "dark" in the text: dark mode swaps them. "הדהוי / המלא".
 - Notebook mistakes are taught right and marked `Mark.fix`.
 - The repo is private (notebook + past papers), so in-app updates can't work
   without a token: Settings links to the releases page. Trial builds are tagged

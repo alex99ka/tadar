@@ -266,7 +266,7 @@ const ch09 = Chapter('ט', 'מערכות', [
         ),
       ], mark: Mark.example),
       LessonCard('לראות את ההבדל', [
-        P(r'שוב $x[2n]$, עם אות בצורת הר. בהיר: הזזה אחרי המערכת. כהה: הזזה לפניה.'),
+        P(r'שוב $x[2n]$, עם אות בצורת הר. הקו הדהוי: הזזה אחרי המערכת. הקו המלא: הזזה לפניה.'),
         Graph(
           [
             Trace(r'\widehat{S(x)}_k', Role.system, _delayLast, every: everyOne, faint: true),
