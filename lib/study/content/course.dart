@@ -1,5 +1,8 @@
 import '../dsp.dart';
 import '../model.dart';
+import 'ch01_complex.dart';
+import 'ch02_sampling.dart';
+import 'ch03_operations.dart';
 import 'ch04_convolution.dart';
 
 const _must = Weight.must, _useful = Weight.useful, _bg = Weight.background;
@@ -7,63 +10,9 @@ const _must = Weight.must, _useful = Weight.useful, _bg = Weight.background;
 /// The whole course in study order. Lessons without cards are still being
 /// written and show as such.
 const course = <Chapter>[
-  Chapter('א', 'מרוכבים', [
-    Lesson(1, 'חשבון וחזקות של j', _must, 'מטלה 1'),
-    Lesson(2, 'צמוד, ערך מוחלט וחילוק', _must, 'מטלה 1'),
-    Lesson(3, 'המישור המרוכב ו-Arg', _must, 'מטלה 1'),
-    Lesson(4, 'הצגה מעריכית', _must, 'מטלה 1'),
-    Lesson(5, 'אוילר ואוילר הפוכה', _must, 'מטלה 1'),
-    Lesson(6, 'שורשי יחידה וסיבוב', _must, 'מטלה 1'),
-    Lesson(7, 'גודל, פאזה וקפיצות', _must, 'מטלה 1'),
-  ]),
-  Chapter('ב', 'אותות ודגימה', [
-    Lesson(8, 'רציף, בדיד ודגימה', _useful, 'הרצאות 1–2'),
-    Lesson(9, 'נייקוויסט וקיפול', _useful, 'הרצאה 2, מטלה 2'),
-    Lesson(10, 'אמפליטודה, תדר ופאזה', _useful, 'הרצאות 2–3, מטלה 2'),
-    Lesson(11, 'לקרוא אות מגרף', _useful, 'הרצאה 3, מטלה 2'),
-    Lesson(12, 'מחזור, DC וקול', _bg, 'הרצאה 3'),
-  ]),
-  Chapter('ג', 'פעולות על אותות', [
-    Lesson(13, 'כפל, סכום ומכפלה', _useful, 'הרצאה 4, מטלה 2'),
-    Lesson(
-      14,
-      'הזזה, היפוך וכיווץ',
-      _useful,
-      'הרצאה 4, מטלה 2',
-      questions: [
-        Question(
-          'shift-direction',
-          r'לאן זז הגרף של $x[n-2]$ ביחס ל-$x[n]$?',
-          options: ['שתי דגימות ימינה', 'שתי דגימות שמאלה', 'הוא לא זז, רק מתהפך'],
-          answer: 0,
-          why: r'מה שקרה ב-$n=0$ קורה עכשיו כש-$n-2=0$, כלומר ב-$n=2$. מינוס הוא השהיה, ימינה.',
-          traps: {1: r'שמאלה זז $x[n+2]$.'},
-        ),
-      ],
-    ),
-    Lesson(15, 'מדרגה, חלון ומלבן', _useful, 'הרצאה 4, מטלה 2'),
-    Lesson(
-      16,
-      'הלם ופירוק להלמים',
-      _must,
-      'הרצאה 4, מטלה 2',
-      questions: [
-        Question(
-          'impulse-sum',
-          r'איך כותבים את $\{\underset{\uparrow}{3},0,-2\}$ כסכום הלמים?',
-          options: [
-            r'$3\delta[n]-2\delta[n-2]$',
-            r'$3\delta[n]-2\delta[n+2]$',
-            r'$3\delta[n]-2\delta[n-1]$',
-          ],
-          answer: 0,
-          why: r'דגימה שערכה $c$ במקום $k$ היא $c\,\delta[n-k]$. הערך $-2$ נמצא ב-$n=2$.',
-          traps: {1: r'$\delta[n+2]$ נמצא ב-$n=-2$.'},
-        ),
-      ],
-    ),
-    Lesson(17, 'סכומים, טור הנדסי ואנרגיה', _useful, 'הרצאה 5'),
-  ]),
+  ch01,
+  ch02,
+  ch03,
   ch04,
   Chapter('ה', 'מתאם', [
     Lesson(23, 'זווית בין אותות', _bg, 'הרצאה 6'),
@@ -128,6 +77,7 @@ const course = <Chapter>[
 
 final lessons = [for (final c in course) ...c.lessons];
 Lesson lessonAt(int n) => lessons[n - 1];
+Lesson lessonOf(Question q) => lessons.firstWhere((l) => l.questions.contains(q));
 Chapter chapterOf(Lesson l) => course.firstWhere((c) => c.lessons.contains(l));
 
 /// What the five past papers asked: one row per exam topic, one flag per paper.

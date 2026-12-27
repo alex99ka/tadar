@@ -74,6 +74,43 @@ void main() {
     });
   });
 
+  /// A rough clock: reading, then thinking time for whatever isn't prose.
+  double minutes(Lesson l) {
+    int words(String s) => s
+        .replaceAll(RegExp(r'\$[^$]+\$'), 'x')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .length;
+    double seconds(Block b) => switch (b) {
+      P(:final text) => words(text) / 2,
+      M() => 6,
+      Steps(:final steps) => steps.fold(
+        0,
+        (s, x) => s + words(x.text) / 2 + (x.tex == null ? 3 : 9),
+      ),
+      Graph(:final knobs) => knobs.isEmpty ? 10 : 30,
+      Plane(:final knobs) => knobs.isEmpty ? 10 : 25,
+      LongMul() || ConvLab() => 40,
+      Grid(:final rows) => rows.length * 4,
+      Stems() || Shot() => 8,
+    };
+    final cards = l.cards.expand((c) => c.blocks).fold(0.0, (s, b) => s + seconds(b));
+    final questions = l.questions.fold(
+      0.0,
+      (s, q) => s + 25 + (words(q.text) + words(q.why)) / 2 + q.given.length * 10,
+    );
+    const warmup = 3 * 25;
+    return (cards + questions + warmup) / 60;
+  }
+
+  test('a lesson takes about ten minutes', () {
+    final off = {
+      for (final l in lessons.where((l) => l.ready))
+        if (minutes(l) case final m when m < 7 || m > 12) '${l.n}. ${l.title}': m,
+    };
+    expect(off, isEmpty);
+  });
+
   group('concepts', () {
     test('the longest one wins, with prefixes, and not inside a word', () {
       Iterable<String> found(String s) => termsIn(s).map((t) => t.id);

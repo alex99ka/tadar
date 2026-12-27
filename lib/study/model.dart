@@ -18,6 +18,7 @@ enum Mark {
   theorem('משפט'),
   example('דוגמה'),
   solution('פתרון'),
+  exercise('מהמטלה'),
   notebook('מהמחברת'),
   fix('תיקון למחברת'),
   tip('טיפ'),
@@ -84,6 +85,112 @@ class LongMul extends Block {
 class ConvLab extends Block {
   const ConvLab(this.a, this.b);
   final Sig a, b;
+}
+
+/// A number line. With [pi], the numbers are multiples of π.
+class Ruler {
+  const Ruler(this.from, this.to, {this.step = 1, this.pi = false, this.name = ''});
+  final double from, to, step;
+  final bool pi;
+  final String name;
+}
+
+/// Something to slide, starting at [at].
+class Knob {
+  const Knob(this.name, this.from, this.to, this.at, {this.step = 1, this.pi = false});
+
+  /// TeX.
+  final String name;
+  final double from, to, at, step;
+
+  /// Shown, not passed, as a multiple of π.
+  final bool pi;
+}
+
+class Trace {
+  const Trace(this.name, this.role, this.at, {this.every, this.faint = false});
+
+  /// TeX.
+  final String name;
+  final Role role;
+
+  /// The value at x, given the knobs.
+  final double Function(double x, List<double> k) at;
+
+  /// Samples this far apart instead of a line.
+  final double Function(List<double> k)? every;
+
+  /// Stays behind the others, for comparison.
+  final bool faint;
+}
+
+double everyOne(List<double> k) => 1;
+
+/// Curves and samples computed from functions, with sliders to play with.
+class Graph extends Block {
+  const Graph(this.traces, {required this.x, required this.y, this.knobs = const [], this.say});
+  final List<Trace> traces;
+  final Ruler x, y;
+  final List<Knob> knobs;
+
+  /// What the picture shows right now.
+  final String Function(List<double> k)? say;
+}
+
+class Dot {
+  const Dot(
+    this.re,
+    this.im, [
+    this.name = '',
+    this.role = Role.input,
+    this.arm = true,
+    this.angle = false,
+    this.drop = false,
+  ]);
+  final double re, im;
+
+  /// TeX.
+  final String name;
+  final Role role;
+
+  /// A line from 0, the arc of Arg, and dotted lines to the axes.
+  final bool arm, angle, drop;
+}
+
+/// The complex plane. [moving] draws from the knobs; with [drag] the first two
+/// are the point under the finger.
+class Plane extends Block {
+  const Plane({
+    this.dots = const [],
+    this.moving,
+    this.size = 3,
+    this.circle,
+    this.closed = false,
+    this.knobs = const [],
+    this.drag = false,
+    this.say,
+  });
+  final List<Dot> dots;
+  final List<Dot> Function(List<double> k)? moving;
+
+  /// Units from 0 to the edge.
+  final double size;
+  final double? circle;
+
+  /// Joins the dots into a polygon.
+  final bool closed;
+  final List<Knob> knobs;
+  final bool drag;
+  final String Function(List<double> k)? say;
+}
+
+/// A ruled table; the first row is its head.
+class Grid extends Block {
+  const Grid(this.rows, {this.flex = const []});
+  final List<List<String>> rows;
+
+  /// Relative column widths.
+  final List<double> flex;
 }
 
 class Step {

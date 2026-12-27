@@ -25,6 +25,45 @@ Widget inlineMath(String tex, TextStyle style, {bool scaled = true}) => Directio
   ),
 );
 
+/// A formula inside a sentence. A long chain may break before an equals sign,
+/// and continues on the next line from the left.
+class SentenceMath extends StatelessWidget {
+  const SentenceMath(this.tex, this.style, {super.key});
+  final String tex;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final sides = equalSides(tex);
+    if (tex.length < 24 || sides.length < 2) return _piece(tex);
+    return Wrap(
+      textDirection: TextDirection.ltr,
+      children: [
+        for (final (i, side) in sides.indexed)
+          // The same height for all, so they share a baseline.
+          _piece('\\vphantom{$tex}${i == 0 ? '' : '{}='}$side'),
+      ],
+    );
+  }
+
+  /// What still doesn't fit shrinks.
+  Widget _piece(String tex) =>
+      FittedBox(fit: BoxFit.scaleDown, child: inlineMath(tex, style, scaled: false));
+}
+
+/// The parts of `a=b=c`, without splitting inside braces or |bars|.
+List<String> equalSides(String tex) {
+  final out = [''];
+  var depth = 0;
+  for (final m in RegExp(r'\\[a-zA-Z]+|\\.|.').allMatches(tex)) {
+    final s = m[0]!;
+    if (s == '{' || s == r'\left') depth++;
+    if (s == '}' || s == r'\right') depth--;
+    depth == 0 && s == '=' ? out.add('') : out.last += s;
+  }
+  return out;
+}
+
 /// Hebrew text with `$maths$`, `**bold**`, and every known concept linked to
 /// its short definition. [skip] is a term not to link (inside its own page).
 class Rich extends StatefulWidget {
@@ -73,7 +112,9 @@ class _RichState extends State<Rich> {
               baseline: TextBaseline.alphabetic,
               child: _word(m[0]!, style),
             ),
-          );
+          )
+          ..add(_filler)
+          ..add(_filler);
       }
       at = m.end;
     }
@@ -90,7 +131,7 @@ class _RichState extends State<Rich> {
   static Widget _word(String word, TextStyle style) {
     final parts = word.split(r'$');
     if (parts.length == 3 && parts.first.isEmpty && parts.last.isEmpty) {
-      return inlineMath(parts[1], style, scaled: false);
+      return SentenceMath(parts[1], style);
     }
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -99,7 +140,7 @@ class _RichState extends State<Rich> {
       children: [
         for (final (i, part) in parts.indexed)
           if (i.isOdd)
-            inlineMath(part, style, scaled: false)
+            Flexible(child: SentenceMath(part, style))
           else if (part.isNotEmpty)
             Text(part, style: style, textScaler: TextScaler.noScaling),
       ],
@@ -158,6 +199,8 @@ class _RichState extends State<Rich> {
 /// So each line's sizes go in reversed, and so do the places that come back.
 /// A swapped size could also let a line's first word slip back up a line, so
 /// the empty filler before that word takes up the rest of the line above.
+/// The two fillers after a formula each take a whole line when it is so tall
+/// that it hangs over the lines below.
 /// Drop this once Flutter orders them itself.
 class _HebrewText extends RichText {
   _HebrewText({required super.text, super.textScaler, super.strutStyle})
@@ -182,6 +225,9 @@ class _HebrewParagraph extends RenderParagraph {
     super.locale,
   });
 
+  /// Filler, formula, filler, filler.
+  static const _perFormula = 4;
+
   /// Which of the engine's places each formula takes.
   List<int> _place = const [];
 
@@ -191,9 +237,21 @@ class _HebrewParagraph extends RenderParagraph {
     ChildLayouter layoutChild,
     ChildBaselineGetter getChildBaseline,
   ) {
-    final own = super.layoutInlineChildren(maxWidth, layoutChild, getChildBaseline);
+    final own = [...super.layoutInlineChildren(maxWidth, layoutChild, getChildBaseline)];
     _place = [for (var i = 0; i < own.length; i++) i];
-    if (own.length < 2) return own;
+    if (own.isEmpty) return own;
+    final line = textScaler.scale(strutStyle!.fontSize!) * strutStyle!.height!;
+    PlaceholderDimensions wide(PlaceholderDimensions d, double width) => PlaceholderDimensions(
+      size: Size(max(0, width - 0.5), 0),
+      alignment: d.alignment,
+      baseline: d.baseline,
+      baselineOffset: d.baselineOffset,
+    );
+    for (var i = 1; i < own.length; i += _perFormula) {
+      final below = own[i].size.height - (own[i].baselineOffset ?? 0);
+      if (below > 0.75 * line) own[i + 1] = wide(own[i + 1], maxWidth);
+      if (below > 1.75 * line) own[i + 2] = wide(own[i + 2], maxWidth);
+    }
     final painter =
         TextPainter(
             text: text,
@@ -212,13 +270,8 @@ class _HebrewParagraph extends RenderParagraph {
     painter.dispose();
     final sizes = [
       for (var i = 0; i < own.length; i++)
-        own[i].size.width == 0 && i + 1 < own.length && at[i + 1] > at[i]
-            ? PlaceholderDimensions(
-                size: Size(max(0, maxWidth - lines[at[i]].width - 0.5), 0),
-                alignment: own[i].alignment,
-                baseline: own[i].baseline,
-                baselineOffset: own[i].baselineOffset,
-              )
+        i % _perFormula == 0 && at[i + 1] > at[i]
+            ? wide(own[i], maxWidth - lines[at[i]].width)
             : own[i],
     ];
     _place = [for (var i = 0; i < at.length; i++) at.indexOf(at[i]) + at.lastIndexOf(at[i]) - i];

@@ -2,7 +2,8 @@
 
     python tool/build_shots.py "C:/Users/User/Downloads/pdf/עיבוד אותות"
 
-SHOTS: name -> (lecture, page, x0, y0, x1, y1), as fractions of the page.
+SHOTS: name -> (source, page, x0, y0, x1, y1), as fractions of the page. The
+source is a lecture's number, or "exe1" for a worksheet.
 ERASE: name -> boxes (fractions of the crop) where a neighbouring note runs
 into the crop; each is covered with blank grid from the bottom of the page.
 Needs PyMuPDF and Pillow. Overwrites assets/notebook/*.webp.
@@ -15,11 +16,47 @@ import pymupdf
 from PIL import Image
 
 SHOTS = {
+    "e1_cos3": ("exe1", 11, 0.300, 0.590, 0.700, 0.655),
+    "e1_geometric": ("exe1", 13, 0.160, 0.232, 0.770, 0.325),
+    "e1_one_plus_tj": ("exe1", 14, 0.285, 0.362, 0.835, 0.560),
+    "l01_continuous": (1, 1, 0.450, 0.100, 0.935, 0.240),
+    "l01_sampled": (1, 1, 0.500, 0.519, 0.790, 0.628),
+    "l02_nyquist": (2, 1, 0.050, 0.135, 0.935, 0.248),
+    "l02_lollipop": (2, 2, 0.500, 0.170, 0.870, 0.355),
+    "l02_causal": (2, 2, 0.340, 0.685, 0.720, 0.850),
+    "l02_cos_to_sin": (2, 3, 0.020, 0.342, 0.925, 0.428),
+    "l03_minus_sine": (3, 1, 0.030, 0.212, 0.925, 0.300),
+    "l03_amp": (3, 1, 0.640, 0.523, 0.990, 0.650),
+    "l03_freq": (3, 1, 0.530, 0.713, 0.950, 0.860),
+    "l03_phase": (3, 1, 0.500, 0.880, 0.960, 0.995),
+    "l03_dc": (3, 2, 0.500, 0.300, 0.830, 0.405),
+    "l03_speakers": (3, 2, 0.480, 0.825, 0.930, 0.970),
+    "l04_ceil": (4, 1, 0.340, 0.182, 0.860, 0.268),
+    "l04_combo": (4, 1, 0.040, 0.680, 0.460, 0.785),
+    "l04_shift": (4, 2, 0.490, 0.210, 0.850, 0.460),
+    "l04_step": (4, 2, 0.210, 0.530, 0.470, 0.612),
+    "l04_rect_proof": (4, 3, 0.015, 0.040, 0.930, 0.278),
+    "l04_window": (4, 3, 0.080, 0.495, 0.880, 0.745),
+    "l04_impulses": (4, 4, 0.450, 0.437, 0.930, 0.585),
+    "l04_decompose": (4, 4, 0.020, 0.895, 0.935, 0.975),
+    "l05_energy": (5, 1, 0.030, 0.722, 0.640, 0.840),
+    "l05_definition": (5, 2, 0.080, 0.080, 0.930, 0.190),
+    "l05_triangle": (5, 3, 0.230, 0.040, 0.930, 0.415),
+    "l05_exp": (5, 3, 0.010, 0.532, 0.935, 0.705),
+    "l05_commute": (5, 4, 0.020, 0.218, 0.935, 0.370),
+    "l06_shift_proof": (6, 1, 0.005, 0.340, 0.860, 0.480),
+    "l06_deltas": (6, 1, 0.030, 0.640, 0.930, 0.785),
+    "l06_radar": (6, 1, 0.575, 0.877, 0.740, 0.940),
+    "l06_two_pulses": (6, 2, 0.440, 0.350, 0.800, 0.448),
+    "l06_overlap": (6, 2, 0.380, 0.605, 0.660, 0.805),
     "l05_long_mul": (5, 2, 0.010, 0.605, 0.558, 0.790),
     "l05_support": (5, 2, 0.462, 0.632, 0.925, 0.745),
     "l05_first_value": (5, 2, 0.205, 0.434, 0.660, 0.462),
 }
 ERASE = {
+    "l01_continuous": [(0.30, 0.0, 1.0, 0.05)],
+    "l02_lollipop": [(0.56, 0.0, 1.0, 0.08)],
+    "l02_causal": [(0.80, 0.0, 1.0, 0.16)],
     "l05_support": [(0.0, 0.78, 0.09, 1.0)],
     "l05_long_mul": [(0.815, 0.13, 1.0, 0.50)],
 }
@@ -35,7 +72,8 @@ if __name__ == "__main__":
     src, out = Path(sys.argv[1]), Path("assets/notebook")
     out.mkdir(parents=True, exist_ok=True)
     for name, (lec, page, x0, y0, x1, y1) in SHOTS.items():
-        pg = pymupdf.open(src / f"שיעור {lec}.pdf")[page - 1]
+        pdf = f"שיעור {lec}.pdf" if isinstance(lec, int) else f"DSP_exe_0{lec[-1]}.pdf"
+        pg = pymupdf.open(src / pdf)[page - 1]
         r = pg.rect
         clip = pymupdf.Rect(r.width * x0, r.height * y0, r.width * x1, r.height * y1)
         im = render(pg, clip)

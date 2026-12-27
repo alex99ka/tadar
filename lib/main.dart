@@ -18,6 +18,7 @@ import 'core/update.dart';
 import 'core/web_update.dart';
 import 'firebase_options.dart';
 import 'study/progress.dart';
+import 'study/reminder.dart';
 import 'ui/gates.dart';
 import 'ui/home_screen.dart';
 import 'ui/theme.dart';
@@ -51,6 +52,7 @@ Future<void> main() async {
   await AppInfo.load();
   await SettingsStore.instance.load();
   await Progress.instance.load();
+  syncReminders().ignore();
 
   if (!AppConfig.connected) {
     runApp(const App(home: HomeScreen()));

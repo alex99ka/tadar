@@ -1,0 +1,141 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tadar/study/content/course.dart';
+import 'package:tadar/study/progress.dart';
+import 'package:tadar/study/reminder.dart';
+import 'package:tadar/study/review.dart';
+
+void main() {
+  final p = Progress.instance;
+  final day1 = DateTime(2027, 1, 1, 18);
+  final today = dayOf(day1);
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    p
+      ..done.clear()
+      ..recalls.clear()
+      ..quizzes.clear()
+      ..exam = DateTime(2027, 2, 14)
+      ..remindAt = 19 * 60;
+  });
+
+  test('known: 1, 3, 7, 14 days. Missed: tomorrow, from the start', () {
+    const exam = 100000;
+    Recall? r;
+    final gaps = <int>[];
+    var day = 0;
+    for (var i = 0; i < 5; i++) {
+      r = recall(r, right: true, today: day, exam: exam);
+      gaps.add(r.due - day);
+      day = r.due;
+    }
+    expect(gaps, [1, 3, 7, 14, 14]);
+    r = recall(r, right: false, today: day, exam: exam);
+    expect((r.box, r.due - day), (0, 1));
+    // Answering it again the same day doesn't win back the days.
+    expect(recall(r, right: true, today: day, exam: exam).due - day, 1);
+  });
+
+  test('nothing is put off past the exam', () {
+    for (var left = 1; left < 40; left++) {
+      for (var box = 0; box < 4; box++) {
+        final was = Recall(box: box, due: 0, right: true, asked: 0);
+        final r = recall(was, right: true, today: 0, exam: left);
+        expect(r.due, inInclusiveRange(1, left), reason: '$left days left, box $box');
+      }
+    }
+    p.recalls['x'] = Recall(box: 3, due: today + 14, right: true, asked: today);
+    p.setExam(DateTime(2027, 1, 10), now: day1);
+    expect(p.recalls['x']!.due, dayOf(DateTime(2027, 1, 9)));
+  });
+
+  test('a lesson feeds the review, skipped questions too', () async {
+    final l = lessonAt(1);
+    await p.answer(l.questions.first, right: true, now: day1);
+    await p.finish(l, now: day1);
+    expect(p.recalls.keys, containsAll(l.questions.map((q) => q.id)));
+    expect(p.due(today), isEmpty);
+    expect(p.due(today + 1), hasLength(l.questions.length));
+    // Not as a warm-up on the same evening, nor for its own lesson.
+    final tomorrow = day1.add(const Duration(days: 1));
+    expect(p.warmup(lessonAt(2), now: day1), isEmpty);
+    expect(p.warmup(lessonAt(2), now: tomorrow), hasLength(3));
+    expect(p.warmup(l, now: tomorrow), isEmpty);
+  });
+
+  test('a chapter quiz: ten different questions, four from before it', () {
+    for (final c in course.take(4)) {
+      p.done.addAll(c.lessons.map((l) => l.n));
+      expect(p.finished(c), isTrue);
+      final quiz = p.quiz(c, Random(1));
+      expect(quiz.toSet(), hasLength(10), reason: c.title);
+      final own = quiz.where((q) => c.lessons.contains(lessonOf(q)));
+      expect(own, hasLength(c == course.first ? 10 : 6), reason: c.title);
+    }
+    expect(p.openQuiz, course.first);
+    p.finishQuiz(course.first, 8, 10);
+    expect(p.openQuiz, course[1]);
+    // The ones missed last time are always in.
+    final missed = lessonAt(2).questions.first;
+    for (final l in course.first.lessons) {
+      for (final q in l.questions) {
+        p.answer(q, right: q != missed, now: day1);
+      }
+    }
+    expect(p.quiz(course.first), contains(missed));
+  });
+
+  test('everything survives a restart, and trial 1 answers come back', () async {
+    await p.answer(lessonAt(1).questions.first, right: true);
+    await p.finishQuiz(course.first, 7, 10);
+    await p.setReminder(null);
+    final saved = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
+    p
+      ..recalls.clear()
+      ..quizzes.clear()
+      ..remindAt = 0
+      ..read(saved);
+    expect(jsonDecode(jsonEncode(p.toJson())), saved);
+    expect(p.quizzes, {'א': (7, 10)});
+    expect(p.remindAt, isNull);
+
+    p.recalls.clear();
+    p.read({
+      'done': [19],
+      'answers': {'conv-length': true, 'conv-start': false},
+      'exam': '2027-02-14T00:00:00.000',
+    });
+    expect(p.done, contains(19));
+    expect(p.due().map((q) => q.id), unorderedEquals(['conv-length', 'conv-start']));
+  });
+
+  group('the daily reminder', () {
+    test('names the next lesson and what waits that day', () async {
+      final l = lessonAt(1);
+      await p.finish(l, now: day1);
+      final plan = planReminders(p, day1);
+      // Studied today, so the first is tomorrow; the last is the eve of the exam.
+      expect(plan.first.at, DateTime(2027, 1, 2, 19));
+      expect(plan.last.at, DateTime(2027, 2, 13, 19));
+      expect(plan.first.title, 'השיעור הבא: ${lessonAt(2).title}');
+      expect(plan.first.body, contains('${l.questions.length} שאלות לחזרה'));
+      expect(plan.first.body, contains('43 יום למבחן'));
+      expect(plan.last.body, contains('המבחן מחר'));
+    });
+
+    test('comes today if today is still empty, and not once its hour passed', () {
+      expect(planReminders(p, day1).first.at, DateTime(2027, 1, 1, 19));
+      expect(planReminders(p, DateTime(2027, 1, 1, 20)).first.at, DateTime(2027, 1, 2, 19));
+      p.remindAt = null;
+      expect(planReminders(p, day1), isEmpty);
+    });
+
+    test('is quiet when nothing is left to do', () {
+      p.done.addAll(lessons.map((l) => l.n));
+      expect(planReminders(p, day1), isEmpty);
+    });
+  });
+}

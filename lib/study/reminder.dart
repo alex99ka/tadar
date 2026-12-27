@@ -1,0 +1,86 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+import '../core/errors.dart';
+import 'progress.dart';
+import 'review.dart';
+
+/// One reminder: when, and what waits then.
+typedef Reminder = ({DateTime at, String title, String body});
+
+/// A reminder for every evening until the exam, written ahead with what will
+/// be waiting by then. Studying re-plans them, so today's goes quiet.
+List<Reminder> planReminders(Progress p, DateTime now) {
+  final minutes = p.remindAt;
+  if (minutes == null) return const [];
+  final lesson = p.nextNew;
+  final today = dayOf(now);
+  return [
+    // shortcut: two months ahead, enough for one semester's exam.
+    for (var i = p.studied(today) ? 1 : 0; i < 60 && i < p.daysLeft(now); i++)
+      if (DateTime(now.year, now.month, now.day + i, minutes ~/ 60, minutes % 60) case final at
+          when at.isAfter(now))
+        if (_words(lesson?.title, p.due(today + i).length) case (final title, final body)?)
+          (at: at, title: title, body: '$body ${_left(p.daysLeft(at))}'),
+  ];
+}
+
+(String, String)? _words(String? lesson, int due) => switch ((lesson, due)) {
+  (null, 0) => null,
+  (null, 1) => ('שאלה אחת מחכה לחזרה', 'דקה, וזה מאחוריך.'),
+  (null, _) => ('$due שאלות מחכות לחזרה', 'כמה דקות, וזה מאחוריך.'),
+  (final l?, 0) => ('השיעור הבא: $l', '10 דקות.'),
+  (final l?, 1) => ('השיעור הבא: $l', '10 דקות, ועוד שאלה אחת לחזרה.'),
+  (final l?, _) => ('השיעור הבא: $l', '10 דקות, ועוד $due שאלות לחזרה.'),
+};
+
+String _left(int days) => switch (days) {
+  1 => 'המבחן מחר.',
+  2 => 'יומיים למבחן.',
+  <= 10 => '$days ימים למבחן.',
+  _ => '$days יום למבחן.',
+};
+
+final _plugin = FlutterLocalNotificationsPlugin();
+Future<bool?>? _started;
+
+bool get _here => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+Future<void> _start() => _started ??= _plugin.initialize(
+  settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat')),
+);
+
+/// Hands the phone the current plan in place of the old one.
+Future<void> syncReminders() async {
+  if (!_here) return;
+  try {
+    await _start();
+    await _plugin.cancelAll();
+    for (final (i, r) in planReminders(Progress.instance, DateTime.now()).indexed) {
+      await _plugin.zonedSchedule(
+        id: i,
+        title: r.title,
+        body: r.body,
+        scheduledDate: tz.TZDateTime.from(r.at, tz.UTC),
+        // A few minutes late is fine, and needs no extra permission.
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails('daily', 'תזכורת יומית'),
+        ),
+      );
+    }
+  } catch (e, stack) {
+    recordError('P4', e, stack);
+  }
+}
+
+/// Asks the phone for permission to notify. True when it is there.
+Future<bool> allowReminders() async {
+  if (!_here) return false;
+  await _start();
+  return await _plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission() ??
+      false;
+}

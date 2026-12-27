@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../study/content/course.dart';
 import '../../study/model.dart';
 import '../../study/progress.dart';
+import '../../study/reminder.dart';
 import '../theme.dart';
 import 'ask_sheet.dart';
 import 'blocks.dart';
@@ -13,10 +14,21 @@ import 'plots.dart';
 import 'rich.dart';
 
 /// Opening, warm-up from earlier lessons, cards, questions, summary: one per
-/// page, moved with the thumb.
+/// page, moved with the thumb. Or a quiz: just questions, then the score.
 class LessonPlayer extends StatefulWidget {
-  const LessonPlayer(this.lesson, {super.key, this.start = 0, this.shuffle = true});
-  final Lesson lesson;
+  const LessonPlayer(Lesson this.lesson, {super.key, this.start = 0, this.shuffle = true})
+    : quiz = const [],
+      onScore = null;
+
+  const LessonPlayer.quiz(this.quiz, {super.key, this.onScore, this.start = 0, this.shuffle = true})
+    : lesson = null;
+
+  /// Null in a quiz.
+  final Lesson? lesson;
+  final List<Question> quiz;
+
+  /// Gets the right answers, out of all the quiz's questions.
+  final void Function(int right, int of)? onScore;
 
   /// First page and fixed option order, for the screenshot tests.
   final int start;
@@ -32,18 +44,14 @@ class _LessonPlayerState extends State<LessonPlayer> {
   final _picked = <String, int>{};
   final _screen = GlobalKey();
 
-  late final _warmup = [for (final l in lessons.take(widget.lesson.n - 1)) ...l.questions].reversed
-      .take(3)
-      .toList();
+  late final _warmup = [if (widget.lesson case final l?) ...Progress.instance.warmup(l)];
   late final List<Object> _steps = [
-    #cover,
-    ..._warmup,
-    ...widget.lesson.cards,
-    ...widget.lesson.questions,
+    if (widget.lesson case final l?) ...[#cover, ..._warmup, ...l.cards, ...l.questions],
+    ...widget.quiz,
     #summary,
   ];
   late final _order = {
-    for (final q in [..._warmup, ...widget.lesson.questions])
+    for (final q in _steps.whereType<Question>())
       q.id: [for (var i = 0; i < q.options.length; i++) i]
         ..shuffle(widget.shuffle ? null : Random(q.id.length)),
   };
@@ -51,6 +59,7 @@ class _LessonPlayerState extends State<LessonPlayer> {
   @override
   void dispose() {
     _pages.dispose();
+    syncReminders().ignore();
     super.dispose();
   }
 
@@ -68,15 +77,27 @@ class _LessonPlayerState extends State<LessonPlayer> {
     Progress.instance.answer(q, right: option == q.answer);
   }
 
+  Future<void> _finish() async {
+    final p = Progress.instance;
+    if (widget.lesson case final l?) {
+      final first = p.done.isEmpty;
+      await p.finish(l);
+      // Now a reminder makes sense, so now the phone asks about it.
+      if (first && p.remindAt != null) await allowReminders();
+    } else {
+      final right = widget.quiz.where((q) => _picked[q.id] == q.answer).length;
+      widget.onScore?.call(right, widget.quiz.length);
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
   void _ask() {
     final step = _steps[_at];
     final question = step is Question ? step : null;
     askClaude(
       context,
-      // A warm-up question brings its own lesson's context.
-      lesson: question == null
-          ? widget.lesson
-          : lessons.firstWhere((l) => l.questions.contains(question)),
+      // A question from elsewhere brings its own lesson's context.
+      lesson: question == null ? widget.lesson! : lessonOf(question),
       card: step is LessonCard ? step : null,
       question: question,
       order: question == null ? null : _order[question.id],
@@ -100,7 +121,7 @@ class _LessonPlayerState extends State<LessonPlayer> {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'סגירת השיעור',
+                    tooltip: 'סגירה',
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close),
                   ),
@@ -113,15 +134,18 @@ class _LessonPlayerState extends State<LessonPlayer> {
                     ),
                   ),
                   const Spacer(),
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: pens.plum,
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: _ask,
-                    icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                    label: const Text('שאל את Claude', style: TextStyle(fontSize: 15)),
-                  ),
+                  if (widget.lesson != null || step is Question)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: pens.plum,
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: _ask,
+                      icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                      label: const Text('שאל את Claude', style: TextStyle(fontSize: 15)),
+                    )
+                  else
+                    const SizedBox(height: 48),
                 ],
               ),
             ),
@@ -167,16 +191,11 @@ class _LessonPlayerState extends State<LessonPlayer> {
                         child: const Text('דילוג על השאלה', style: TextStyle(fontSize: 16)),
                       )
                     : FilledButton(
-                        onPressed: last
-                            ? () {
-                                Progress.instance.finish(widget.lesson);
-                                Navigator.pop(context);
-                              }
-                            : () => _go(_at + 1),
+                        onPressed: last ? _finish : () => _go(_at + 1),
                         child: Text(
                           last
-                              ? 'סיום השיעור'
-                              : _at == 0
+                              ? (widget.lesson == null ? 'סיום' : 'סיום השיעור')
+                              : step == #cover
                               ? 'התחלה'
                               : 'המשך',
                         ),
@@ -196,10 +215,14 @@ class _LessonPlayerState extends State<LessonPlayer> {
       order: _order[q.id]!,
       picked: _picked[q.id],
       onPick: (o) => _pick(q, o),
-      warmup: _warmup.contains(q),
+      heading: widget.lesson == null
+          ? 'מתוך ${lessonOf(q).title}'
+          : _warmup.contains(q)
+          ? 'חימום: משהו שכבר למדת'
+          : 'בדיקה עצמית',
     ),
-    #cover => _CoverPage(widget.lesson),
-    _ => _SummaryPage(widget.lesson, _picked),
+    #cover => _CoverPage(widget.lesson!),
+    _ => _SummaryPage(widget.lesson, widget.lesson?.questions ?? widget.quiz, _picked),
   };
 }
 
@@ -289,13 +312,13 @@ class _QuestionPage extends StatelessWidget {
     required this.order,
     required this.picked,
     required this.onPick,
-    required this.warmup,
+    required this.heading,
   });
   final Question q;
   final List<int> order;
   final int? picked;
   final ValueChanged<int> onPick;
-  final bool warmup;
+  final String heading;
 
   @override
   Widget build(BuildContext context) {
@@ -308,7 +331,7 @@ class _QuestionPage extends StatelessWidget {
         Padding(
           padding: noteSide,
           child: Text(
-            warmup ? 'חימום: משהו שכבר למדת' : 'בדוק את עצמך',
+            heading,
             style: noteText(pens, color: pens.plum, weight: FontWeight.w500),
           ),
         ),
@@ -320,7 +343,7 @@ class _QuestionPage extends StatelessWidget {
         if (!answered)
           Padding(
             padding: noteSide,
-            child: Text('הקף את התשובה', style: noteText(pens, size: 15, color: pens.muted)),
+            child: Text('מקיפים את התשובה', style: noteText(pens, size: 15, color: pens.muted)),
           ),
         for (final (i, o) in order.indexed) _option(context, _letters[i], o),
         if (answered) ...[
@@ -402,36 +425,54 @@ class _QuestionPage extends StatelessWidget {
 }
 
 class _SummaryPage extends StatelessWidget {
-  const _SummaryPage(this.lesson, this.picked);
-  final Lesson lesson;
+  const _SummaryPage(this.lesson, this.questions, this.picked);
+  final Lesson? lesson;
+  final List<Question> questions;
   final Map<String, int> picked;
 
   @override
   Widget build(BuildContext context) {
     final pens = Pens.of(context);
-    final asked = lesson.questions.where((q) => picked.containsKey(q.id)).toList();
+    final asked = questions.where((q) => picked.containsKey(q.id)).toList();
     final right = asked.where((q) => picked[q.id] == q.answer).length;
+    // A quiz counts what was skipped, as its score in the table of contents does.
+    final of = lesson == null ? questions.length : asked.length;
     return NotePage(
       children: [
         const SizedBox(height: square / 2),
-        Padding(
-          padding: noteSide,
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: PenUnderline(child: Text('מה לקחת מכאן', style: noteTitle(pens))),
+        if (lesson case final l?) ...[
+          Padding(
+            padding: noteSide,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: PenUnderline(child: Text('מה לקחת מכאן', style: noteTitle(pens))),
+            ),
           ),
-        ),
-        Padding(
-          padding: noteSide.add(const EdgeInsets.only(bottom: 10)),
-          child: Rich(lesson.summary),
-        ),
-        for (final f in lesson.formulas) Padding(padding: noteSide, child: MathLine(f)),
-        if (asked.isNotEmpty) ...[
+          Padding(padding: noteSide.add(const EdgeInsets.only(bottom: 10)), child: Rich(l.summary)),
+          for (final f in l.formulas) Padding(padding: noteSide, child: MathLine(f)),
+        ],
+        if (of > 0) ...[
           const SizedBox(height: square / 2),
           Padding(
             padding: noteSide,
-            child: Text('$right מתוך ${asked.length} נכונות', style: noteTitle(pens, 22)),
+            child: Text(
+              '$right מתוך $of נכונות',
+              style: noteTitle(pens, lesson == null ? 27 : 22),
+            ),
           ),
+          if (asked.length < of)
+            Padding(
+              padding: noteSide,
+              child: Text(
+                'בלי תשובה: ${of - asked.length}',
+                style: noteText(pens, size: 16, color: pens.muted),
+              ),
+            ),
+          if (right < asked.length)
+            Padding(
+              padding: noteSide,
+              child: Text('אלה יחזרו מחר:', style: noteText(pens, size: 16, color: pens.muted)),
+            ),
           for (final q in asked.where((q) => picked[q.id] != q.answer))
             MarginRow(
               mark: Icon(Icons.close, color: pens.wrong, size: 20, semanticLabel: 'טעות'),

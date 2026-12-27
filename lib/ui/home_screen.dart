@@ -4,6 +4,7 @@ import '../core/tour.dart';
 import '../study/content/course.dart';
 import '../study/model.dart';
 import '../study/progress.dart';
+import '../study/review.dart';
 import 'settings_page.dart';
 import 'study/course_map.dart';
 import 'study/lesson_player.dart';
@@ -27,7 +28,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) => Scaffold(
     body: IndexedStack(
       index: _tab,
-      children: const [_LessonsPage(), _ReviewPage(), _ExamsPage(), GlossaryPage()],
+      children: [
+        _LessonsPage(onReview: () => setState(() => _tab = 1)),
+        const _ReviewPage(),
+        const _ExamsPage(),
+        const GlossaryPage(),
+      ],
     ),
     bottomNavigationBar: DividerTabs(
       labels: const ['שיעורים', 'חזרה', 'מבחנים', 'מושגים'],
@@ -60,8 +66,19 @@ class _Heading extends StatelessWidget {
   );
 }
 
+void _openQuiz(BuildContext context, Chapter c) => Navigator.push(
+  context,
+  MaterialPageRoute<void>(
+    builder: (_) => LessonPlayer.quiz(
+      Progress.instance.quiz(c),
+      onScore: (right, of) => Progress.instance.finishQuiz(c, right, of),
+    ),
+  ),
+);
+
 class _LessonsPage extends StatefulWidget {
-  const _LessonsPage();
+  const _LessonsPage({required this.onReview});
+  final VoidCallback onReview;
 
   @override
   State<_LessonsPage> createState() => _LessonsPageState();
@@ -84,6 +101,8 @@ class _LessonsPageState extends State<_LessonsPage> {
       builder: (context, _) {
         final done = Progress.instance.done;
         final l = _chosen ?? Progress.instance.next;
+        final quiz = _chosen == null ? Progress.instance.openQuiz : null;
+        final due = Progress.instance.due().length;
         final (count, unit) = _days(Progress.instance.daysLeft());
         return NotePage(
           children: [
@@ -158,6 +177,32 @@ class _LessonsPageState extends State<_LessonsPage> {
               ),
             ),
             const SizedBox(height: square / 2),
+            if (quiz != null) ...[
+              MarginRow(
+                mark: Text(
+                  quiz.letter,
+                  style: noteText(pens, color: pens.plum, weight: FontWeight.w700),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('בוחן: ${quiz.title}', style: noteTitle(pens, 25)),
+                    Text(
+                      quiz == course.first
+                          ? 'סיימת את הפרק. עשר שאלות לסגור אותו.'
+                          : 'סיימת את הפרק. עשר שאלות עליו ועל מה שלפניו.',
+                      style: noteText(pens, size: 16, color: pens.muted),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () => _openQuiz(context, quiz),
+                      child: const Text('התחלת הבוחן'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: square),
+            ],
             MarginRow(
               mark: Text(
                 '${l.n}',
@@ -185,6 +230,19 @@ class _LessonsPageState extends State<_LessonsPage> {
                 ],
               ),
             ),
+            if (due > 0)
+              MarginRow(
+                vertical: square / 2,
+                onTap: widget.onReview,
+                mark: Text(
+                  '$due',
+                  style: noteText(pens, color: pens.plum, weight: FontWeight.w700),
+                ),
+                child: Text(
+                  due == 1 ? 'שאלה אחת מחכה לחזרה' : 'שאלות מחכות לחזרה',
+                  style: noteText(pens, color: pens.plum, weight: FontWeight.w500),
+                ),
+              ),
             const SizedBox(height: square),
             Padding(
               padding: noteSide,
@@ -268,6 +326,33 @@ class _ChapterRowsState extends State<_ChapterRows> {
                       ),
               ),
             ),
+        if (_open && c.lessons.every((l) => l.ready))
+          MarginRow(
+            onTap: Progress.instance.finished(c) ? () => _openQuiz(context, c) : null,
+            vertical: square / 4,
+            mark: const SizedBox(),
+            child: _Leader(
+              Text(
+                'בוחן הפרק',
+                style: noteText(
+                  pens,
+                  size: 16,
+                  color: Progress.instance.finished(c) ? pens.ink : pens.muted,
+                ),
+              ),
+              Text(
+                switch (Progress.instance.quizzes[c.letter]) {
+                  (final right, final of) => '$right מתוך $of',
+                  null => Progress.instance.finished(c) ? 'מוכן' : 'אחרי השיעורים',
+                },
+                style: noteText(
+                  pens,
+                  size: 14,
+                  color: Progress.instance.finished(c) ? pens.plum : pens.muted,
+                ),
+              ),
+            ),
+          ),
         if (_open) const SizedBox(height: square / 2),
       ],
     );
@@ -318,50 +403,95 @@ class _Dots extends CustomPainter {
   bool shouldRepaint(_Dots old) => old.color != color;
 }
 
+/// Questions from what was learned, coming back in growing gaps.
 class _ReviewPage extends StatelessWidget {
   const _ReviewPage();
+
+  /// About ten minutes.
+  static const _session = 20;
 
   @override
   Widget build(BuildContext context) {
     final pens = Pens.of(context);
-    return NotePage(
-      children: [
-        const _Heading('חזרה'),
-        Padding(
-          padding: noteSide,
-          child: Text(
-            'כאן יחכו לך שאלות מנושאים שכבר למדת. כל שאלה חוזרת במרווחים שהולכים וגדלים:',
-            style: noteText(pens),
-          ),
-        ),
-        const SizedBox(height: square / 2),
-        for (final (days, what) in const [
-          ('1', 'אחרי יום'),
-          ('3', 'אחרי 3 ימים'),
-          ('7', 'אחרי שבוע'),
-          ('14', 'אחרי שבועיים'),
-        ])
-          MarginRow(
-            mark: Text(
-              days,
-              style: noteText(pens, color: pens.plum, weight: FontWeight.w700),
+    return ListenableBuilder(
+      listenable: Progress.instance,
+      builder: (context, _) {
+        final p = Progress.instance;
+        final due = p.due();
+        final today = dayOf(DateTime.now());
+        // Today's row holds what is overdue too.
+        final days = <int, int>{};
+        for (final r in p.recalls.values) {
+          final d = r.due <= today ? 0 : r.due - today;
+          days[d] = (days[d] ?? 0) + 1;
+        }
+        final ahead = days.keys.where((d) => d > 0).toList()..sort();
+        final count = due.length < _session ? due.length : _session;
+        return NotePage(
+          children: [
+            const _Heading('חזרה'),
+            Padding(
+              padding: noteSide,
+              child: Text(
+                p.recalls.isEmpty
+                    ? 'כל שאלה שתענה עליה בשיעור תחזור לכאן: אחרי יום, 3 ימים, שבוע ושבועיים. שאלה שטעית בה חוזרת כבר למחרת.'
+                    : due.isEmpty
+                    ? 'אין מה לחזור עליו היום.'
+                    : due.length == 1
+                    ? 'שאלה אחת מחכה.'
+                    : '${due.length} שאלות מחכות.',
+                style: noteText(pens),
+              ),
             ),
-            child: Text(what, style: noteText(pens)),
-          ),
-        const SizedBox(height: square / 2),
-        Padding(
-          padding: noteSide,
-          child: Text('שאלה שטעית בה תחזור כבר למחרת.', style: noteText(pens)),
-        ),
-        const SizedBox(height: square / 2),
-        Padding(
-          padding: noteSide,
-          child: Text(
-            'החלק הזה נפתח בגרסה הבאה. בינתיים כל שיעור מתחיל בשלוש שאלות חימום.',
-            style: noteText(pens, size: 16, color: pens.muted),
-          ),
-        ),
-      ],
+            if (count > 0) ...[
+              const SizedBox(height: square / 2),
+              Padding(
+                padding: noteSide,
+                child: FilledButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => LessonPlayer.quiz(due.take(count).toList()..shuffle()),
+                    ),
+                  ),
+                  child: Text(count == due.length ? 'התחלת החזרה' : 'חזרה על $count הראשונות'),
+                ),
+              ),
+            ],
+            if (ahead.isNotEmpty) ...[
+              const SizedBox(height: square),
+              Padding(
+                padding: noteSide,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: PenUnderline(child: Text('בהמשך', style: noteTitle(pens, 24))),
+                ),
+              ),
+              for (final d in ahead)
+                MarginRow(
+                  mark: Text(
+                    '${days[d]}',
+                    style: noteText(pens, color: pens.plum, weight: FontWeight.w700),
+                  ),
+                  child: Text(switch (d) {
+                    1 => 'מחר',
+                    2 => 'מחרתיים',
+                    _ => 'בעוד $d ימים',
+                  }, style: noteText(pens)),
+                ),
+              const SizedBox(height: square / 2),
+              Padding(
+                padding: noteSide,
+                child: Text(
+                  'שאלה שידעת חוזרת אחרי יום, 3 ימים, שבוע ושבועיים. שאלה שטעית בה חוזרת למחרת. הכול חוזר לפחות פעם אחת לפני המבחן.',
+                  style: noteText(pens, size: 16, color: pens.muted),
+                ),
+              ),
+            ],
+            const SizedBox(height: square),
+          ],
+        );
+      },
     );
   }
 }

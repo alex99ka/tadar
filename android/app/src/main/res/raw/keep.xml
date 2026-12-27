@@ -1,0 +1,2 @@
+<!-- Named only from Dart, so the shrinker would drop it. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_stat" />

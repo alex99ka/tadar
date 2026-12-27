@@ -1,3 +1,5 @@
+import 'dart:math';
+
 /// The course's operations on finite signals. Plots draw from these, and the
 /// tests check every worked answer against them.
 class Sig {
@@ -33,4 +35,42 @@ Sig combine(num c1, Sig a, num c2, Sig b) {
 String seqTex(Sig s) {
   final from = s.start < 0 ? s.start : 0, to = s.end > 0 ? s.end : 0;
   return '\\{${[for (var n = from; n <= to; n++) n == 0 ? '\\underset{\\uparrow}{${s[n]}}' : '${s[n]}'].join(',')}\\}';
+}
+
+/// Arg in (-π, π].
+double arg(num re, num im) {
+  final a = atan2(im, re);
+  return a == -pi ? pi : a;
+}
+
+/// 0.5 → 0.5, 2.0 → 2, with a real minus sign.
+String short(num v, [int digits = 2]) {
+  var s = v.abs().toStringAsFixed(digits);
+  if (s.contains('.')) s = s.replaceFirst(RegExp(r'\.?0+$'), '');
+  return v < 0 && s != '0' ? '\u2212$s' : s;
+}
+
+/// [m]·π as a fraction: (numerator, denominator), or null when it isn't one.
+(int, int)? _piPart(double m) {
+  for (final d in const [1, 2, 3, 4, 5, 6, 8, 12]) {
+    if ((m * d - (m * d).round()).abs() < 1e-6) return ((m * d).round(), d);
+  }
+  return null;
+}
+
+String piLabel(double m) {
+  final part = _piPart(m);
+  if (part == null) return '${short(m)}π';
+  final (n, d) = part;
+  if (n == 0) return '0';
+  return '${n < 0 ? '\u2212' : ''}${n.abs() == 1 ? '' : n.abs()}π${d == 1 ? '' : '/$d'}';
+}
+
+String piTex(double m) {
+  final part = _piPart(m);
+  if (part == null) return '${m.toStringAsFixed(2)}\\pi';
+  final (n, d) = part;
+  if (n == 0) return '0';
+  final top = '${n.abs() == 1 ? '' : n.abs()}\\pi';
+  return '${n < 0 ? '-' : ''}${d == 1 ? top : '\\frac{$top}{$d}'}';
 }

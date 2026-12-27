@@ -26,11 +26,29 @@ String plain(Block b) => switch (b) {
         'התוצאה \$${seqTex(conv(a, b))}\$.',
   ConvLab(:final a, :final b) =>
     '[הדגמה אינטראקטיבית של קונבולוציה, בהתחלה \$x_1=${seqTex(a)}\$ ו-\$x_2=${seqTex(b)}\$]',
+  Graph(:final traces, :final x, :final knobs, :final say) => [
+    'גרף בתחום ${_range(x)}: ${traces.where((t) => t.name.isNotEmpty).map((t) => '\$${t.name}\$${t.every == null ? '' : ' (דגימות)'}').join(', ')}.',
+    if (knobs.isNotEmpty) _knobs(knobs),
+    if (say != null) 'כתוב מתחתיו: ${say([for (final k in knobs) k.at])}',
+  ].join(' '),
+  Plane(:final dots, :final moving, :final knobs, :final say) => [
+    'המישור המרוכב, עם הנקודות '
+        '${(moving?.call([for (final k in knobs) k.at]) ?? dots).map((d) => '\$${d.name.isEmpty ? '' : '${d.name}='}${short(d.re)}${d.im < 0 ? '-' : '+'}${short(d.im.abs())}j\$').join(', ')}.',
+    if (knobs.isNotEmpty) _knobs(knobs),
+    if (say != null) 'כתוב מתחתיו: ${say([for (final k in knobs) k.at])}',
+  ].join(' '),
+  Grid(:final rows) => rows.map((r) => '| ${r.join(' | ')} |').join('\n'),
   Steps(:final steps) => [
     for (final (i, s) in steps.indexed)
       'צעד ${i + 1}: ${s.text}${s.tex == null ? '' : '\n\$\$${s.tex}\$\$'}',
   ].join('\n'),
 };
+
+String _range(Ruler a) =>
+    '\$[${a.pi ? piTex(a.from) : short(a.from)},${a.pi ? piTex(a.to) : short(a.to)}]\$';
+
+String _knobs(List<Knob> knobs) =>
+    'אפשר להזיז את ${knobs.map((k) => '\$${k.name}\$ (בהתחלה \$${k.pi ? piTex(k.at) : short(k.at)}\$)').join(', ')}.';
 
 /// Everything needed to answer without having seen the app: the course and
 /// its notation, the lesson and what it covered so far, the whole question

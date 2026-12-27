@@ -1,0 +1,494 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tadar/study/content/course.dart';
+import 'package:tadar/study/content/terms.dart';
+import 'package:tadar/study/dsp.dart';
+import 'package:tadar/study/model.dart';
+
+import 'tex_value.dart';
+
+final _all = {
+  for (final l in lessons)
+    for (final q in l.questions) q.id: q,
+};
+final _checked = <String>{};
+
+const j = C(0, 1);
+C c(num re, [num im = 0]) => C(re.toDouble(), im.toDouble());
+C e(num angle) => C.polar(1, angle.toDouble());
+C u(double n) => C(n >= 0 ? 1 : 0);
+C d(double n) => C(n == 0 ? 1 : 0);
+Sig rect(int a, int b) => Sig(List.filled(b - a + 1, 1), a);
+
+/// The right option is what [check] accepts, and no other option is.
+void _only(String id, bool? Function(String option) check) {
+  final q = _all[id]!;
+  _checked.add(id);
+  for (final (i, o) in q.options.indexed) {
+    expect(check(o) ?? false, i == q.answer, reason: '$id: $o');
+  }
+}
+
+String _bare(String o) => o.startsWith(r'$') && o.endsWith(r'$') ? o.substring(1, o.length - 1) : o;
+
+/// A number, computed here from scratch.
+void value(String id, C want, {String unit = ''}) => _only(id, (o) {
+  final s = _bare(o.replaceFirst(unit, '').trim());
+  try {
+    return texValue(s).near(want);
+  } on NotMaths {
+    return null;
+  }
+});
+
+/// A signal written as a sequence.
+void seq(String id, Sig want) => _only(id, (o) {
+  final s = texSeq(_bare(o));
+  if (s == null) return null;
+  return [for (var n = -20; n <= 20; n++) s[n] == want[n]].every((same) => same);
+});
+
+/// A formula in n (or t): equal everywhere, not at one lucky point.
+void formula(
+  String id,
+  C Function(double n) want, {
+  String of = 'n',
+  Map<String, Fn> fns = const {},
+}) => _only(id, (o) {
+  final points = of == 'n' ? [for (var n = -8; n <= 12; n++) n * 1.0] : [0.13, 0.5, 1.7, -2.2];
+  try {
+    return points.every(
+      (p) =>
+          texValue(_bare(o), vars: {of: C(p)}, fns: {'u': u, r'\delta': d, ...fns}).near(want(p)),
+    );
+  } on NotMaths {
+    return null;
+  }
+});
+
+/// Words rather than maths: the option that must be the marked one.
+void words(String id, String want) => _only(id, (o) => o == want);
+
+/// x(t) = a·cos(2πft+φ), or with sin.
+bool sameWave(double Function(double) a, double Function(double) b) =>
+    [for (var t = -1.0; t < 1; t += 0.07) (a(t) - b(t)).abs() < 1e-9].every((s) => s);
+
+void main() {
+  test('chapter א', () {
+    value('cx-im-part', c(-7));
+    value('cx-mul', c(2, 1) * c(1, 2) * c(3, -2));
+    value('j-power', j.pow(c(42)));
+    value('j-sum', [for (var k = 1; k <= 2023; k++) j.pow(c(k % 4))].reduce((a, b) => a + b));
+    value('cx-re', c((c(3, 2) * c(5, -1)).re));
+    value('j-inverse', c(1) / j);
+    value('cx-conj-sum', c(3, -5) + c(3, -5).conj);
+    value('cx-div', c(1, -17) / c(3, -1) - c(5, -9) / c(2, 7));
+    value('cx-im-ratio', c((c(1, -2) / c(1, 2)).im));
+    value('cx-abs-diff', c((c(2, 1) / c(2, -1) - c(3, -1) / c(3, 1)).abs));
+    value('cx-abs-pow', c(c(1, 1).pow(c(8)).abs));
+    value('arg-q4', c(c(sqrt2, -sqrt2).angle));
+    value('arg-q3', c(c(-sqrt(3), -1).angle));
+    value('arg-real-neg', c(c(-3).angle));
+    value('arg-imag', c(c(0, 5).angle));
+    value('arg-minus', c((-e(2 * pi / 3)).angle));
+    value('cx-distance', c((c(1, 2) - c(4, -2)).abs));
+    value('exp-cart', e(pi) * c(exp(0.5)));
+    value('exp-abs', c(C.polar(exp(2), -3).abs));
+    value('exp-principal', c(sqrt(3), -3));
+    value('exp-pow-neg', (c(1, -1) / c(sqrt2)).pow(c(-6)));
+    value('exp-arg-pow', c(c(-1, 1).pow(c(7)).angle));
+    value('exp-pow-30', (c(1, sqrt(3)) / c(1, -1)).pow(c(30)));
+    formula('euler-cos', (t) => e(5 * t) + e(-5 * t), of: 't');
+    value('euler-sin-coef', c(1) / c(0, 2));
+    value('euler-cube', c(3 / 8)); // C(3,1)/2³
+    formula('euler-sin3', (t) => c(sin(3 * t)), of: r'\theta');
+    formula('euler-sin2', (t) => c(pow(sin(t), 2)), of: r'\theta');
+    value('euler-abs', c(e(7).abs));
+    value('rot-90', c(3, 1) * j);
+    _only('roots-which', (o) => texValue(_bare(o)).pow(c(8)).near(c(1)));
+    value('roots-step', c(2 * pi / 12));
+    value('roots-sum', [for (var k = 0; k < 5; k++) e(2 * pi * k / 5)].reduce((a, b) => a + b));
+    _only('roots-power', (o) {
+      final k = RegExp(r'^z_(\d)$').firstMatch(_bare(o))?[1];
+      return (k == null ? texValue(_bare(o)) : e(2 * pi * int.parse(k) / 6)).near(
+        e(2 * pi * 20 / 6),
+      );
+    });
+    _only('mag-neg', (o) {
+      final [r, a] = [for (final m in RegExp(r'\$([^$]+)\$').allMatches(o)) texValue(m[1]!).re];
+      return r > 0 && C.polar(r, a).near(c(-2) * e(pi / 3));
+    });
+    words('jump-kind', 'הפונקציה עברה דרך 0 והחליפה סימן');
+    value('arg-e5j', c(e(5).angle));
+    words('abs-1tj', r'ב-$t=0$, וערכו 1');
+    value('arg-tj', c(c(0, -2).angle));
+  });
+
+  test('chapter ב', () {
+    value('fs-from-ts', c(1 / 0.0005), unit: 'הרץ');
+    value('samples-count', c(48000 * 0.01));
+    value('seq-read', c(const Sig([1, 3, 0, -2], -1)[1]));
+    value('sampled-value', c(cos(pi * 2 * 0.5)));
+    value('duration', c(rect(-2, 5).v.length));
+    _only(
+      'causal-which',
+      (o) => [for (var n = -9; n < 0; n++) texSeq(_bare(o))![n] == 0].every((z) => z),
+    );
+
+    value('nyq-rate', c(2 * 15), unit: 'kHz');
+    words('nyq-ts', r'$T_s<0.01$'); // 1/(2·50)
+    bool sameSamples(double f, double g, double fs, [double sign = 1]) => [
+      for (var n = 0; n < 40; n++)
+        (sin(2 * pi * f * n / fs) - sign * sin(2 * pi * g * n / fs)).abs() < 1e-9,
+    ].every((s) => s);
+    double hertz(String o) => texValue(o.replaceFirst('הרץ', '').trim()).re;
+    // The lowest frequency that gives the same samples, up to a sign.
+    _only('alias-freq', (o) => hertz(o) <= 4 && sameSamples(7, hertz(o), 8, -1));
+    _only('alias-same', (o) => sameSamples(2, hertz(o), 5));
+    expect([for (var n = 0; n < 40; n++) sin(4 * pi * n / 4).abs() < 1e-9], everyElement(isTrue));
+    words('nyq-equal', 'רק אפסים');
+    value(
+      'nyq-int',
+      c(
+        [
+          for (var fs = 1; fs < 20; fs++)
+            if (fs > 2 * 2) fs,
+        ].first,
+      ),
+      unit: 'הרץ',
+    );
+
+    _only('afp-f', (o) => texValue(_bare(o.replaceFirst('הרץ', '').trim())).near(c(3)));
+    value('afp-f-rad', c(5 / (2 * pi)));
+    (double, double) af(String o) {
+      final m = RegExp(r'a=(.+?),.*\\varphi=(.+)$').firstMatch(_bare(o))!;
+      return (texValue(m[1]!).re, texValue(m[2]!).re);
+    }
+
+    _only('afp-neg', (o) {
+      final (a, p) = af(o);
+      return a >= 0 && sameWave((t) => -3 * cos(2 * pi * t), (t) => a * cos(2 * pi * t + p));
+    });
+    formula('afp-sin-to-cos', (t) => c(sin(2 * pi * t + pi / 6)), of: 't');
+    _only('afp-neg-sin', (o) {
+      final p = texValue(_bare(o)).re;
+      return p > -pi &&
+          p <= pi &&
+          sameWave((t) => -sin(4 * pi * t + pi / 4), (t) => sin(4 * pi * t + p));
+    });
+
+    double at(String id, double t) =>
+        (_all[id]!.given.single as Graph).traces.single.at(t, const []);
+    _only('read-f', (o) {
+      final f = o == 'חצי הרץ' ? 0.5 : hertz(o);
+      return sameWave((t) => at('read-f', t), (t) => 1.5 * sin(2 * pi * f * t));
+    });
+    _only('read-phase', (o) {
+      final p = texValue(_bare(o)).re;
+      return sameWave((t) => at('read-phase', t), (t) => sin(2 * pi * t + p));
+    });
+    // −φ/(2πf) = 1/8 s, to the right.
+    expect(-(-pi / 2) / (2 * pi * 2), closeTo(1 / 8, 1e-12));
+    words('read-shift', 'שמינית שנייה ימינה');
+    value('read-cycles', c(5 * 2));
+    value('read-crossing', c(1 / (2 * 0.1)), unit: 'הרץ');
+
+    _only(
+      'period-cos',
+      (o) => texValue(_bare(o.replaceAll(RegExp(' שני(ות|יה|ה)'), ''))).near(c(1 / 4)),
+    );
+    value('period-rad', c(2 * pi / 3));
+    _only('dc-negative', (o) {
+      final (a, p) = af(o);
+      final f = texValue(RegExp(r'f=(\d)').firstMatch(o)![1]!).re;
+      return a >= 0 && sameWave((_) => -5, (t) => a * cos(2 * pi * f * t + p));
+    });
+    words('dc-effect', 'רק הממוצע');
+    expect(1 / 0.005, 200);
+    words('hear', 'כן, התדר הוא 200 הרץ');
+    words('speaker', 'סאב-וופר');
+  });
+
+  test('chapter ג', () {
+    value('ops-ceil', c((6 / -4).ceil()));
+    value('ops-diff', c(combine(1, const Sig([3, 1, 2]), -2, const Sig([1, 0, -1], -1))[1]));
+    const a = Sig([1, 2, 3]), b = Sig([2, -1, 4], -1);
+    seq('ops-prod', Sig([for (var n = 0; n < 4; n++) a[n] * b[n]]));
+    words('ops-support', r'$[0,2]$');
+    seq('ops-scale', const Sig([-0.5, 1, -2], -1));
+    words('shift-direction', 'שתי דגימות ימינה');
+    seq('shift-seq', const Sig([1, 2, 3], -1));
+    const x = Sig([1, 2, 0, -1], -1);
+    seq('flip-seq', Sig([for (var n = -5; n <= 5; n++) x[-n]], -5));
+    words('flip-shift', r'ב-$n=3$');
+    const y = Sig([1, 2, 3, 4, 5], -1);
+    seq('compress', Sig([for (var n = -5; n <= 5; n++) y[2 * n]], -5));
+    formula('rect-u', (n) => c(rect(2, 5)[n.round()]));
+    value('rect-len', c(rect(-3, 3).v.length));
+    formula('u-diff', (n) => u(n) - u(n - 1));
+    value(
+      'window-sum',
+      c([for (var n = -9; n < 9; n++) n * rect(1, 4)[n]].reduce((p, q) => p + q)),
+    );
+    words('u-flip', r'$n\le2$');
+    formula('impulse-sum', (n) => c(const Sig([3, 0, -2])[n.round()]));
+    formula(
+      'impulse-read',
+      (n) => c((_all['impulse-read']!.given.single as Stems).rows.single.sig[n.round()]),
+    );
+    const z = Sig([4, 1, 7]);
+    formula('impulse-mult', (n) => c(z[n.round()]) * d(n - 1), fns: {'x': (n) => c(z[n.round()])});
+    formula('impulse-rect', (n) => c(rect(0, 2)[n.round()]));
+    value('impulse-sift', c(const Sig([2, 1, 5, -3], -1)[2]));
+    words('impulse-coef', r'$x[-1]$');
+    num series(double q, int from) =>
+        [for (var k = from; k < 200; k++) pow(q, k)].reduce((p, q) => p + q);
+    value('geo-inf', c(series(1 / 3, 0)));
+    value('geo-from2', c(series(1 / 2, 2)));
+    value('energy-complex', c([c(1), j, c(-1), -j].fold<double>(0, (s, v) => s + v.abs * v.abs)));
+    value('energy-geo', c(series(1 / 4, 0)));
+    words('energy-inf', r'$(0.9)^nu[n]$');
+    value('sum-shift', c(7));
+  });
+
+  test('chapter ד', () {
+    value('conv-one-value', c(conv(const Sig([1, 2]), const Sig([3, 1, 4]))[1]));
+    const s = Sig([2, 5, -1, 3], -1);
+    formula(
+      'conv-copies',
+      (n) => c(conv(s, const Sig([2, -1]))[n.round()]),
+      fns: {'x': (n) => c(n == n.roundToDouble() ? s[n.round()] : 0)},
+    );
+    seq('conv-echo', conv(const Sig([1, 0, 0, 2]), const Sig([1, 1])));
+    _only('conv-index-sum', (o) {
+      final [p, q] = [for (final m in RegExp(r'\[(-?\d)\]').allMatches(o)) int.parse(m[1]!)];
+      return p + q != 5;
+    });
+
+    final tri = conv(rect(0, 4), rect(0, 4));
+    _only('tri-peak', (o) {
+      final [n, h] = [for (final m in RegExp(r'\d+').allMatches(o)) int.parse(m[0]!)];
+      return h == tri.v.reduce(max) && tri[n] == h;
+    });
+    final trap = conv(rect(0, 5), rect(0, 2)).v;
+    value('trap-shape', c(trap.where((v) => v == trap.reduce(max)).length));
+    words('exp-limits', r'$k=0$ עד $n$');
+    value('step-step', c(conv(rect(0, 50), rect(0, 50))[3]));
+    formula('exp-pull', (n) => c(_sum((k) => pow(1 / 4, k) * pow(1 / 2, n - k), 0, 120)));
+
+    formula('law-delta-shift', (n) => c(s[n.round() - 3]), fns: {'x': (n) => c(s[n.round()])});
+    formula('law-two-delta', (n) => c(conv(const Sig([1], 4), const Sig([1], -1))[n.round()]));
+    formula('law-square', (n) => c(conv(const Sig([1, -1]), const Sig([1, -1]))[n.round()]));
+    seq('law-output', conv(const Sig([4, 2, 4]), const Sig([0.5, 0, -0.5])));
+    seq('law-parallel', combine(1, const Sig([1, 2]), 1, const Sig([3, -2])));
+
+    words('radar-far', r'$a$ גדל, וההד זז ימינה');
+    value('radar-distance', c(0.0001 * 3e8 / 2 / 1000), unit: 'ק״מ');
+    words('radar-model', r'$x*(\hat\delta_2+\hat\delta_5+\hat\delta_9)$');
+    seq('radar-sum', conv(const Sig([1, 2]), const Sig([1, 1])));
+    value('radar-gap', c(5));
+  });
+
+  /// Lesson 19's own questions are checked in content_test.dart.
+  test('no question was left out', () {
+    final others = lessonAt(19).questions.map((q) => q.id).toSet()
+      ..addAll(lessonAt(18).questions.map((q) => q.id));
+    expect(_all.keys.toSet().difference(_checked).difference(others), isEmpty);
+  });
+
+  test('worked signals in the cards', () {
+    const x1 = Sig([-1, -1, 2, 1], -1), x2 = Sig([1, 0, 1, 0, -2, 3], -3);
+    expect(conv(x1, x2)[0], 4);
+    // Assignment 2, question 3.
+    const a = Sig([1, 2, 3, 0, 0, 2, 2]), b = Sig([-2, -2, 2, 2, 0, -2], -2);
+    expect(combine(1, a, 1, b).v, [-2, -2, 3, 4, 3, -2, 0, 2, 2]);
+    expect(combine(1, a, -2, b).v, [4, 4, -3, -2, 3, 4, 0, 2, 2]);
+    expect([for (var n = -2; n < 7; n++) a[n] * b[n]], [0, 0, 2, 4, 0, 0, 0, 0, 0]);
+    expect(conv(a, b).v, [-2, -6, -8, 0, 10, 0, -12, -6, 8, 4, -4, -4]);
+    expect([a.sum, b.sum, conv(a, b).sum], [10, -2, -20]);
+    // 2x₁−x₂ with the ceilings of lecture 4, and the cover that shows it.
+    int mix(int n) => n == 0 ? 0 : 2 * (3 / n).ceil() - (6 / n).ceil();
+    expect(
+      [
+        for (var n = -30; n <= 30; n++)
+          if (mix(n) != 0) (n, mix(n)),
+      ],
+      [
+        for (final n in [-6, -5, -4, -2, 2, for (var k = 6; k <= 30; k++) k]) (n, 1),
+      ],
+    );
+    expect(lessonAt(13).cover!.v, [for (var n = -6; n <= 8; n++) mix(n)]);
+    // Assignment 2, question 4.
+    num ramp(int n) => (n - 4).abs() - n.abs();
+    for (var n = -9; n < 12; n++) {
+      expect(
+        ramp(n),
+        n <= 0
+            ? 4
+            : n >= 4
+            ? -4
+            : 4 - 2 * n,
+      );
+      expect(
+        ramp(n) / 2 + 2 * u(n * 1.0).re,
+        n < 0
+            ? 2
+            : n < 4
+            ? 4 - n
+            : 0,
+      );
+    }
+    expect(conv(rect(0, 3), rect(-2, 1)).v, [1, 2, 3, 4, 3, 2, 1]);
+    expect(conv(rect(0, 3), rect(-2, 1)).start, -2);
+    // Lecture 5's two-sided exponentials, and assignment 2, question 6.
+    for (var n = -4; n < 6; n++) {
+      num x(int k) => k >= 0 ? pow(2.0, k) : pow(4.0, k);
+      expect(
+        _sum((k) => x(k) * pow(3.0, n - k), -200, 200),
+        closeTo(6 * pow(3.0, n), 1e-6 * pow(3.0, n)),
+      );
+      expect(
+        _sum((k) => pow(1 / 3, k) * pow(1 / 2, n - k), 0, 200),
+        closeTo(3 * pow(1 / 2, n), 1e-9),
+      );
+      if (n < 0) continue;
+      expect(
+        _sum((k) => pow(1 / 3, k) * pow(1 / 2, n - k), 0, n),
+        closeTo(3 * pow(1 / 2, n) - 2 * pow(1 / 3, n), 1e-9),
+      );
+    }
+    const pair = Sig([1, 0, 0, 0, 0, 0, 1], -3);
+    expect(conv(pair, pair).v, [1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1]);
+  });
+
+  test('every printed equation holds, unless it sets a value or a condition', () {
+    // Pseudo-random signals and arbitrary numbers: an identity can't pass by luck.
+    double noise(double n, int s) => sin(n * 12.9898 + s * 7.3) * 2;
+    final vars = {
+      'x': c(0.7), 'y': c(-1.3), 'z': c(0.7, -1.3), 'w': c(1.1, 0.4), 'r': c(1.7), 'q': c(0.6), //
+      'a': c(3), 'b': c(5), 'n': c(4), 'k': c(2), 'm': c(3), 'N': c(6), 'f': c(0.8), 't': c(0.37),
+      'T': c(1.25), 'T_s': c(0.4), 'f_s': c(2.5), r'\theta': c(0.9), r'\varphi': c(-0.7),
+    };
+    final signals = <String, Fn>{
+      'u': u, r'\delta': d, //
+      for (final (i, name) in ['x', 'x_1', 'x_2'].indexed) name: (n) => c(noise(n, i)),
+    };
+    // What a left side looks like when the line gives it a value.
+    final given = RegExp(
+      r'^(\\theta|\\varphi|[a-zA-Z](_\w)?|\|z\||\|?[fx]\(.*\)\|?|x(_\d)?\[.*\]|2\\pi f|'
+      r'\\mathrm\{Arg\}\\,f\(t\)|z\^N|n-a|n-2|3-n|n-k-a|nT_s|\\bar z|2\\pi t\+\\tfrac\\pi4|x\\!.*)$',
+    );
+    const conditions = {
+      r'2\,\mathrm{Re}(z)', r'\tan\theta', r'e^z', r'\mathrm{Arg}(e^{tj})', r'\frac{|y|}{|x|}', //
+      r'x_1[0]x_2[1]+x_1[1]x_2[0]', r'-x_2[-3]', r'x_1[0]x_2[0]',
+    };
+    var held = 0;
+    void check(String where, String tex) {
+      for (final part in tex.split(RegExp(r'\\qquad|\\quad|\\Rightarrow|\\ '))) {
+        (String, C)? left;
+        for (final side in _sides(part)) {
+          C v;
+          try {
+            v = texValue(
+              side,
+              vars: vars,
+              fns: {
+                for (final f in signals.entries)
+                  if (f.key != 'x' || side.contains('x[') || side.contains(r'\hat x'))
+                    f.key: f.value,
+              },
+            );
+          } on NotMaths {
+            left = null;
+            continue;
+          }
+          if (left case (final was, final value)
+              when !given.hasMatch(was) && !conditions.contains(was)) {
+            held++;
+            expect(
+              value.near(v, part.contains(r'\approx') ? 0.02 : 1e-9),
+              isTrue,
+              reason: '$where: $was = $side   ($value, $v)',
+            );
+          }
+          left = (side, v);
+        }
+      }
+    }
+
+    void text(String where, String s) {
+      for (final m in RegExp(r'\$([^$]+)\$').allMatches(s)) {
+        check(where, m[1]!);
+      }
+    }
+
+    void block(String where, Block b) {
+      switch (b) {
+        case P(text: final s):
+          text(where, s);
+        case M(:final tex):
+          check(where, tex);
+        case Steps(:final steps):
+          for (final s in steps) {
+            text(where, s.text);
+            check(where, s.tex ?? '');
+          }
+        case Grid(:final rows):
+          for (final cell in rows.expand((r) => r)) {
+            text(where, cell);
+          }
+        default:
+      }
+    }
+
+    for (final l in lessons) {
+      for (final card in l.cards) {
+        for (final b in card.blocks) {
+          block('${l.n}, ${card.title}', b);
+        }
+      }
+      for (final q in l.questions) {
+        for (final s in [q.why, ...q.traps.values]) {
+          text(q.id, s);
+        }
+      }
+      for (final f in l.formulas) {
+        check('${l.n}, formulas', f);
+      }
+    }
+    for (final t in terms) {
+      check(t.id, t.tex ?? '');
+      text(t.id, t.short);
+      for (final b in t.full) {
+        block(t.id, b);
+      }
+    }
+    expect(held, greaterThan(250));
+  });
+}
+
+num _sum(num Function(int k) f, int from, int to) {
+  num s = 0;
+  for (var k = from; k <= to; k++) {
+    s += f(k);
+  }
+  return s;
+}
+
+/// Splits at = and ≈, but not inside braces: \sum_{k=0} is one side.
+List<String> _sides(String tex) {
+  final out = [''];
+  var depth = 0;
+  for (final m in RegExp(r'\\[a-zA-Z]+|\\.|.').allMatches(tex)) {
+    final s = m[0]!;
+    if (s == '{') depth++;
+    if (s == '}') depth--;
+    if (depth == 0 && (s == '=' || s == r'\approx')) {
+      out.add('');
+    } else {
+      out.last += s;
+    }
+  }
+  return [for (final s in out) s.trim()];
+}

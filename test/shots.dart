@@ -108,14 +108,45 @@ void shots(Brightness b) {
       await snap(t, '${b.name}_term');
     });
 
+    testWidgets('a chapter quiz, questions that wait (${b.name})', (t) async {
+      final p = Progress.instance;
+      final c = course.first;
+      p.done.addAll(c.lessons.map((l) => l.n));
+      final yesterday = DateTime.now().subtract(const Duration(days: 1));
+      for (final l in c.lessons) {
+        for (final (i, q) in l.questions.indexed) {
+          await p.answer(q, right: i > 0, now: yesterday);
+        }
+      }
+      expect(p.openQuiz, c);
+      for (final (i, name) in ['quiz_card', 'waiting'].indexed) {
+        await show(t, HomeScreen(key: UniqueKey(), tab: i), b);
+        await snap(t, '${b.name}_$name');
+      }
+      final quiz = p.quiz(c);
+      await show(t, LessonPlayer.quiz(quiz, key: UniqueKey(), shuffle: false), b);
+      await snap(t, '${b.name}_quiz_first');
+      await show(t, LessonPlayer.quiz(quiz, key: UniqueKey(), start: quiz.length), b);
+      await snap(t, '${b.name}_quiz_end');
+      p.recalls.clear();
+    });
+
     testWidgets('an answer, a peek at a concept, the export (${b.name})', (t) async {
       final l = lessonAt(19);
-      await show(t, LessonPlayer(l, start: 4 + l.cards.length, shuffle: false), b);
+      await show(
+        t,
+        LessonPlayer(
+          l,
+          start: 1 + Progress.instance.warmup(l).length + l.cards.length,
+          shuffle: false,
+        ),
+        b,
+      );
       await snap(t, '${b.name}_q_open');
       await t.tap(find.text('ב'));
       await t.pumpAndSettle();
       await snap(t, '${b.name}_q_answered');
-      expect(Progress.instance.answers, contains(l.questions.first.id));
+      expect(Progress.instance.recalls, contains(l.questions.first.id));
       await t.tap(find.text('שאל את Claude'));
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
       await t.pumpAndSettle();
@@ -132,7 +163,7 @@ void shots(Brightness b) {
       testWidgets('lesson ${l.n} (${b.name})', (t) async {
         // Tall enough to see each page whole.
         const size = Size(360, 1150);
-        final pages = 5 + l.cards.length + l.questions.length;
+        final pages = 2 + Progress.instance.warmup(l).length + l.cards.length + l.questions.length;
         for (var i = 0; i < pages; i++) {
           await show(
             t,
@@ -141,7 +172,7 @@ void shots(Brightness b) {
             size: size,
           );
           for (final label in [
-            'נסה לבד, ואז הצג צעד ראשון',
+            'לנסות לבד, ואז הצעד הראשון',
             'הצעד הבא',
             'עוד שורה',
             'שורה אחרונה וסכום',

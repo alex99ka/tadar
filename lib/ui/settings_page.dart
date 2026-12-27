@@ -17,6 +17,7 @@ import '../core/report.dart';
 import '../core/settings_store.dart';
 import '../core/tour.dart';
 import '../study/progress.dart';
+import '../study/reminder.dart';
 import 'skeleton.dart';
 
 /// The standard set, in this order: updates, sign-in and security, look,
@@ -124,10 +125,45 @@ class _SettingsPageState extends State<SettingsPage> {
                     lastDate: DateTime(2027, 12),
                   );
                   if (day != null) await Progress.instance.setExam(day);
+                  await syncReminders();
                 },
               );
             },
           ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            ListenableBuilder(
+              listenable: Progress.instance,
+              builder: (context, _) {
+                final at = Progress.instance.remindAt;
+                final time = at == null ? null : TimeOfDay(hour: at ~/ 60, minute: at % 60);
+                Future<void> set(int? minutes) async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  await Progress.instance.setReminder(minutes);
+                  if (minutes != null && !await allowReminders()) {
+                    showError(messenger, Errors.notificationsBlocked);
+                  }
+                  await syncReminders();
+                }
+
+                return ListTile(
+                  leading: const Icon(Icons.notifications_outlined),
+                  title: const Text('תזכורת יומית'),
+                  subtitle: Text(
+                    time == null
+                        ? 'כבויה'
+                        : 'בשעה ${time.format(context)}: השיעור הבא וכמה שאלות מחכות',
+                  ),
+                  trailing: Switch(value: at != null, onChanged: (on) => set(on ? 19 * 60 : null)),
+                  onTap: () async {
+                    final t = await showTimePicker(
+                      context: context,
+                      initialTime: time ?? const TimeOfDay(hour: 19, minute: 0),
+                    );
+                    if (t != null) await set(t.hour * 60 + t.minute);
+                  },
+                );
+              },
+            ),
 
           _Section('עדכונים'),
           TourTarget(

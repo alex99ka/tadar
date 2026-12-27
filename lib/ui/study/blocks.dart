@@ -4,6 +4,7 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import '../../study/dsp.dart';
 import '../../study/model.dart';
 import '../theme.dart';
+import 'graph.dart';
 import 'notebook.dart';
 import 'plots.dart';
 import 'rich.dart';
@@ -39,6 +40,9 @@ class BlockView extends StatelessWidget {
         LongMul b => LongMulView(b),
         ConvLab b => ConvLabView(b),
         Steps b => StepsView(b),
+        Graph b => GraphView(b),
+        Plane b => PlaneView(b),
+        Grid b => GridBlockView(b),
       },
     );
   }
@@ -119,25 +123,18 @@ class _StemsViewState extends State<StemsView> {
       label: 'גרף דגימות: ${seqTex(r.sig)}',
       onPick: (n) => setState(() => _picked = n == _picked ? null : n),
     );
-    // The name goes over the side whose samples leave room for it.
-    bool full(int a, int b) =>
-        [for (var n = a; n <= b; n++) r.sig[n]].any((v) => v > (plot.top - 0.4) * plot.step);
-    final right = !full(to - 3, to), left = !full(from, from + 3);
+    // The name goes over the last samples if they leave room, else above.
+    final room = [for (var n = to - 3; n <= to; n++) r.sig[n]]
+        .every((v) => v <= (plot.top - 0.4) * plot.step);
     final key = PlotKey(inkColor(pens, r.ink), '${r.name}[n]');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!right && !left) Padding(padding: noteSide, child: key),
+        if (!room) Padding(padding: noteSide, child: key),
         Stack(
           children: [
             Directionality(textDirection: TextDirection.ltr, child: plot),
-            if (right || left)
-              PositionedDirectional(
-                top: 0,
-                start: right ? noteSide.start : null,
-                end: right ? null : noteSide.end,
-                child: key,
-              ),
+            if (room) PositionedDirectional(top: 0, start: noteSide.start, child: key),
           ],
         ),
       ],
@@ -247,7 +244,7 @@ class _StepsViewState extends State<StepsView> {
               width: double.infinity,
               child: OutlinedButton(
                 onPressed: () => setState(() => _shown++),
-                child: Text(_shown == 0 ? 'נסה לבד, ואז הצג צעד ראשון' : 'הצעד הבא'),
+                child: Text(_shown == 0 ? 'לנסות לבד, ואז הצעד הראשון' : 'הצעד הבא'),
               ),
             ),
           ),

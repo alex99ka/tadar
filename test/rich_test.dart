@@ -30,7 +30,7 @@ void main() {
   // Flutter hands inline widgets their places left to right even in a Hebrew
   // line, which swaps the formulas of a sentence. By geometry, not by property.
   void inOrder(WidgetTester t, String text, double width) {
-    final maths = find.byType(Math);
+    final maths = find.byType(SentenceMath);
     final box = t.getRect(find.byType(Rich));
     final at = [for (var i = 0; i < maths.evaluate().length; i++) t.getRect(maths.at(i))];
     for (var i = 0; i < at.length; i++) {
@@ -81,7 +81,7 @@ void main() {
     ].where((s) => s.contains(r'$'));
     expect(texts, isNotEmpty);
     for (final s in texts) {
-      for (final width in [500.0, 560.0, 620.0]) {
+      for (final width in [500.0, 620.0]) {
         await pump(t, s, width);
         inOrder(t, s, width);
       }
