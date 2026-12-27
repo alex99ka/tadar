@@ -5,6 +5,10 @@
     <!-- Pushes, update progress, reminders (and rescheduling after a reboot). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- The daily reminder at its exact time. Granted without asking; Google Play
+         allows it only to alarm and calendar apps, and this one isn't there. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
     <!-- The in-app updater: hands a verified build to the system installer, and on
          Android 12+ installs it in the background, fetched over Wi-Fi only. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>

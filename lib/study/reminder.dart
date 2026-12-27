@@ -63,8 +63,8 @@ Future<void> syncReminders() async {
         title: r.title,
         body: r.body,
         scheduledDate: tz.TZDateTime.from(r.at, tz.UTC),
-        // A few minutes late is fine, and needs no extra permission.
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        // Inexact ones may come up to an hour late.
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails('daily', 'תזכורת יומית'),
         ),

@@ -66,6 +66,9 @@ class Progress extends ChangeNotifier {
     'remindAt': remindAt,
   };
 
+  /// The date may have changed since the screens were drawn.
+  void refresh() => notifyListeners();
+
   Future<void> _save() async {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();

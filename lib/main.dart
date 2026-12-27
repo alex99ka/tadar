@@ -93,8 +93,10 @@ class App extends StatefulWidget {
 }
 
 class _AppState extends State<App> {
-  // Windows: a downloaded update installs silently as the window closes.
   late final _lifecycle = AppLifecycleListener(
+    // Left open since yesterday: other questions wait today.
+    onResume: Progress.instance.refresh,
+    // Windows: a downloaded update installs silently as the window closes.
     onExitRequested: () async {
       await AppUpdater.instance?.installOnExit();
       return AppExitResponse.exit;

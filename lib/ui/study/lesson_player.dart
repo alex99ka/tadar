@@ -80,10 +80,10 @@ class _LessonPlayerState extends State<LessonPlayer> {
   Future<void> _finish() async {
     final p = Progress.instance;
     if (widget.lesson case final l?) {
-      final first = p.done.isEmpty;
       await p.finish(l);
-      // Now a reminder makes sense, so now the phone asks about it.
-      if (first && p.remindAt != null) await allowReminders();
+      // Now a reminder makes sense, so now the phone asks about it. Once it has
+      // an answer, it stops asking by itself.
+      if (p.remindAt != null) await allowReminders();
     } else {
       final right = widget.quiz.where((q) => _picked[q.id] == q.answer).length;
       widget.onScore?.call(right, widget.quiz.length);
@@ -455,10 +455,7 @@ class _SummaryPage extends StatelessWidget {
           const SizedBox(height: square / 2),
           Padding(
             padding: noteSide,
-            child: Text(
-              '$right מתוך $of נכונות',
-              style: noteTitle(pens, lesson == null ? 27 : 22),
-            ),
+            child: Text('$right מתוך $of נכונות', style: noteTitle(pens, lesson == null ? 27 : 22)),
           ),
           if (asked.length < of)
             Padding(
