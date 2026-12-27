@@ -16,6 +16,10 @@ Claude" export without an API. Built in stages, see TASKS.md.
   unnormalised, H_S(f), Arg in (-pi, pi]. The list is in `ask_claude.dart`.
 - **Every numeric answer is checked** against `dsp.dart` in `test/content_test.dart`.
   In content the right answer is always option 0; the player shuffles.
+- **Before writing a lesson, open `docs/material.md`**: it maps every lecture page,
+  exercise and exam question to lessons and lists every mistake in the sources with
+  the right version. `test/coverage_test.dart` keeps the map and the lesson labels
+  whole; `tool/check_material.py` recomputes every number in the material.
 - **Inline formulas in Hebrew lines**: Flutter orders them backwards. `Rich` fixes it
   (`test/rich_test.dart`). Always write text with `$...$` through `Rich`.
 - A concept in `terms.dart` links itself wherever it appears.
