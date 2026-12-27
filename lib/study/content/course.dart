@@ -7,6 +7,7 @@ import 'ch04_convolution.dart';
 import 'ch06_fourier.dart';
 import 'ch07_dft.dart';
 import 'ch08_leakage.dart';
+import 'ch09_systems.dart';
 
 const _must = Weight.must, _bg = Weight.background;
 
@@ -27,16 +28,7 @@ const course = <Chapter>[
   ch06,
   ch07,
   ch08,
-  Chapter('ט', 'מערכות', [
-    Lesson(51, 'מערכת וליניאריות', _must, 'הרצאות 19–20'),
-    Lesson(52, 'קביעות בזמן', _must, 'הרצאה 20'),
-    Lesson(53, 'סיבתיות ויציבות', _must, 'הרצאה 20'),
-    Lesson(54, 'תגובת הלם', _must, 'הרצאות 19–20'),
-    Lesson(55, 'תכונות מתוך תגובת ההלם', _must, 'הרצאה 20'),
-    Lesson(56, 'חיבור בטור ובמקביל', _must, 'הרצאה 21'),
-    Lesson(57, 'למצוא מערכת חסרה', _must, 'מבחנים 2025 ב, 2026 א'),
-    Lesson(58, 'מערכת רקורסיבית', _must, 'מבחן 2024 ב'),
-  ]),
+  ch09,
   Chapter('י', 'תגובת תדר', [
     Lesson(59, 'קוסינוס נכנס, קוסינוס יוצא', _must, 'הרצאה 21'),
     Lesson(60, 'תגובת התדר, אמפליטודה ופאזה', _must, 'הרצאות 22–23'),

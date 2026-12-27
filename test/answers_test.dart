@@ -107,6 +107,21 @@ List<double> freqs(Wave x, double T) => [
     if (line(x, k / T, T).abs > 1e-9) k / T,
 ];
 
+typedef System = num Function(num Function(int) x, int n);
+
+extension on Sig {
+  /// Without the zeros at both ends.
+  Sig get trimmed {
+    final a = v.indexWhere((x) => x != 0), b = v.lastIndexWhere((x) => x != 0);
+    return Sig(v.sublist(a, b + 1), start + a);
+  }
+}
+
+extension on System {
+  num Function(int) bind(num Function(int) x) =>
+      (n) => this(x, n);
+}
+
 void main() {
   test('chapter א', () {
     value('cx-im-part', c(-7));
@@ -721,6 +736,220 @@ void main() {
     expect(peak(exam25, 24, 24), 9);
   });
 
+  test('chapter ט', () {
+    // A system as code: the whole input goes in, one value comes out.
+    num noise(int n) => sin(n * 12.9898) * 2;
+    num noise2(int n) => cos(n * 7.233 + 1) * 2;
+    num delta(int n) => n == 0 ? 1 : 0;
+    num step(int n) => n >= 0 ? 1 : 0;
+    const from = -8, to = 9;
+    bool same(num Function(int) a, num Function(int) b) =>
+        [for (var n = from; n < to; n++) (a(n) - b(n)).abs() < 1e-9].every((ok) => ok);
+    bool linear(System s) => same(
+      (n) => s((k) => 3 * noise(k) - 5 * noise2(k), n),
+      (n) => 3 * s(noise, n) - 5 * s(noise2, n),
+    );
+    bool invariant(System s) => [
+      for (final k in [-3, 1, 2]) same((n) => s((m) => noise(m - k), n), (n) => s(noise, n - k)),
+    ].every((ok) => ok);
+    // Changing only the future must not change the output.
+    bool causal(System s) => [
+      for (var n = from; n < to; n++)
+        (s(noise, n) - s((k) => k > n ? noise2(k) : noise(k), n)).abs() < 1e-9,
+    ].every((ok) => ok);
+    bool stable(System s) => [
+      for (final n in [-900, 900]) s((_) => 1, n).abs(),
+    ].every((v) => v < 99);
+    System sys(String tex) {
+      final t = _bare(tex);
+      return (x, n) => texValue(
+        t.replaceAll('x^2[n]', '(x[n])^2').replaceAll('{-}', '-'),
+        vars: {'n': c(n)},
+        fns: {'x': (m) => c(x(m.round()))},
+      ).re;
+    }
+
+    Sig response(System s) => Sig([for (var n = -5; n < 9; n++) s(delta, n)], -5).trimmed;
+
+    value('sys-min', c(min(1, 5)));
+    _only('sys-zero', (o) => sys(o)((_) => 0, 3) != 0);
+    value('sys-square', c(sys(r'$x^2[n]$')((k) => 2 * noise(k), 3) / sys(r'$x^2[n]$')(noise, 3)));
+    value('sys-combine', c(3 * 2 - 2 * -1));
+    value('sys-past', c(_sum((k) => pow(2.0, 3 - k), 0, 60)));
+    words('sys-converse', r'לא בהכרח, למשל $x^2[n]$');
+    expect(linear(sys(r'$x^2[n]$')), isFalse);
+
+    _only('ti-which', (o) => linear(sys(o)) && invariant(sys(o)));
+    // Delay first: x[−n] of the input x[n−3].
+    _only(
+      'ti-reverse',
+      (o) =>
+          same(sys(o.replaceAll('k', '3')).bind(noise), sys(r'$x[-n]$').bind((m) => noise(m - 3))),
+    );
+    value('ti-use', c(const Sig([1, 2], 3)[4]));
+    value('ti-gain', c(sys(r'$n\,x[n]$')((m) => delta(m - 2), 2)));
+    final twice = sys(r'$x[2n]$'), squared = sys(r'$x^2[n]$');
+    expect([linear(twice), invariant(twice)], [true, false]);
+    words('ti-double', 'ליניארית, לא קבועה בזמן');
+    expect([linear(squared), invariant(squared)], [false, true]);
+    words('ti-square', 'קבועה בזמן, לא ליניארית');
+
+    _only('ca-which', (o) => !causal(sys(o)));
+    expect(causal(twice), isFalse);
+    words('ca-double', r'לא, כי $S(x)[1]=x[2]$');
+    value('st-bound', c((3 + 4) * 2));
+    expect(sys(r'$3x[n]-4x[n-1]$')((k) => k.isEven ? 2 : -2, 4), 14);
+    _only('st-which', (o) => !stable(sys(o)));
+    words('st-refute', 'קלט חסום אחד שהפלט שלו לא חסום');
+    value('st-sum', c(_sum((k) => step(9 - k), 0, 50)));
+
+    seq('ir-read', response(sys(r'$x[n]-4x[n-2]$')));
+    seq('ir-future', response(sys(r'$x[n+1]-x[n]$')));
+    seq('ir-apply', conv(const Sig([1, 2]), const Sig([3, 0, 1])));
+    value('ir-step', c(_sum((k) => pow(0.5, k), 0, 2)));
+    num stairs(int n) => n < 0 ? 0 : (n == 0 ? 1 : 3);
+    seq('ir-from-step', Sig([for (var n = 0; n < 5; n++) stairs(n) - stairs(n - 1)]).trimmed);
+    words('ir-square', 'לא, כי המערכת לא ליניארית');
+
+    _only('pr-causal', (o) => texSeq(_bare(o))!.trimmed.start >= 0);
+    value('pr-sum', c(_sum((k) => pow(1 / 3, k), 0, 60)));
+    value('pr-negative', c(_sum((k) => pow(-0.5, k).abs(), 0, 60)));
+    words('pr-step', 'סיבתית ולא יציבה');
+    words('pr-fir', 'יציבה ולא סיבתית');
+    value('pr-delay', c(-const Sig([3, -2, 1, 5], -2).start));
+
+    seq('sc-series', conv(const Sig([1, 1]), const Sig([1, -1])).trimmed);
+    seq('sc-parallel', combine(1, const Sig([1, 2]), 1, const Sig([3, 0, 1])));
+    seq('sc-gain', combine(2, const Sig([1, 1]), -1, const Sig([1, -1])));
+    words('sc-diagram', r'$(\Delta_S+\Delta_T)*\Delta_R$');
+    final wide = conv(const Sig([1, 1, 1]), const Sig([1, 1, 1, 1, 1], -1));
+    words('sc-range', '\$[${wide.start},${wide.start + wide.v.length - 1}]\$');
+    words('sc-order', r'$S$');
+
+    _only('ms-length', (o) => 2 * int.parse(o) - 1 == 7);
+    _only('ms-first', (o) {
+      final a = texSeq(_bare(o))!;
+      return a[0] < 0 && conv(a, a).v.join(',') == '4.0,-12.0,9.0';
+    });
+    _only('ms-divide', (o) {
+      final a = conv(texSeq(_bare(o))!, const Sig([1, 1])).trimmed;
+      return a.v.join(',') == '1.0,3.0,2.0' && a.start == 0;
+    });
+    words('ms-equation', r'$\Delta_R-\Delta_T$');
+    value('ms-step', c(_sum((k) => const Sig([-1, 1, 2])[k], -9, 5)));
+    _only('ms-edge', (o) => 2 * texValue(_bare(o)).re == -4);
+
+    // y[n] = a·y[n−1] + x[n], switched on from n = 0.
+    num loop(num a, num Function(int) x, int n) {
+      num y = 0;
+      for (var i = 0; i <= n; i++) {
+        y = a * y + x(i);
+      }
+      return y;
+    }
+
+    value('rc-next', c(6 / 2 + 1));
+    _only('rc-impulse', (o) {
+      final t = _bare(o);
+      return [
+        for (var n = -3; n < 6; n++)
+          texValue(t, vars: {'n': c(n)}, fns: {'u': u, r'\delta': d}).near(c(loop(3, delta, n))),
+      ].every((ok) => ok);
+    });
+    value('rc-limit', c(loop(0.5, step, 60)));
+    _only(
+      'rc-induction',
+      (o) => texValue(_bare(o), vars: {'n': c(4)}).near(c((2 - 1 / 16) / 2 + 1)),
+    );
+    value('rc-delayed', c(loop(0.5, (n) => delta(n - 3), 5)));
+    words('rc-fir', 'כי הפלט חוזר פנימה, ותגובת ההלם לא נגמרת');
+
+    // The worked examples. First the table of four systems.
+    for (final (t, lin, inv, cau, sta) in [
+      (r'2x[n]+3x[n-1]', true, true, true, true),
+      (r'(n+1)\,x[n]', true, false, true, false),
+      (r'5x[n]-2x[n+1]', true, true, false, true),
+      (r'n\,x[n]', true, false, true, false),
+      (r'x[-n]', true, false, false, true),
+      (r'3x[n]+1', false, true, true, true),
+    ]) {
+      final s = sys('\$$t\$');
+      expect([linear(s), invariant(s), causal(s), stable(s)], [lin, inv, cau, sta], reason: t);
+    }
+    expect([for (var n = 0; n < 5; n++) loop(0.5, step, n)], [1, 1.5, 1.75, 1.875, 1.9375]);
+    for (var n = 0; n < 12; n++) {
+      expect(loop(0.5, step, n), closeTo(2 - pow(2.0, -n), 1e-12));
+      expect(loop(0.5, delta, n), pow(2.0, -n));
+      expect(
+        loop(0.5, noise, n),
+        closeTo(_sum((k) => pow(2.0, -k) * (n - k < 0 ? 0 : noise(n - k)), 0, 40), 1e-9),
+      );
+    }
+    // The 2024 exam exactly as printed, with u[n−2].
+    List<num> printed(num Function(int) x) {
+      final y = <num>[];
+      for (var n = 0; n < 5; n++) {
+        y.add((n >= 2 ? y[n - 1] / 2 : 0) + x(n));
+      }
+      return y;
+    }
+
+    expect(printed(step), [1, 1, 1.5, 1.75, 1.875]);
+    expect(printed(delta), [1, 0, 0, 0, 0]);
+    // Lecture 21.
+    final sum21 = combine(1, const Sig([1, -2]), 1, const Sig([0, 0, 1]));
+    expect(sum21.v, [1, -2, 1]);
+    final h = conv(sum21, const Sig([1, 1, 0, -1]));
+    expect(
+      [h.v, h.start],
+      [
+        [1, -1, -1, 0, 2, -1],
+        0,
+      ],
+    );
+    final out = conv(h, rect(-2, 1));
+    expect(
+      [out.v, out.start],
+      [
+        [1, 0, -1, -1, 0, 0, 1, 1, -1],
+        -2,
+      ],
+    );
+    // 2026 א: every causal three-sample answer with whole numbers, and only one is left.
+    final found = [
+      for (var a = -5; a < 0; a++)
+        for (var b = -5; b <= 5; b++)
+          for (var k = -5; k <= 5; k++)
+            if (combine(
+                  1,
+                  conv(Sig([a, b, k]), Sig([a, b, k])),
+                  1,
+                  const Sig([0, 0, 2, -1]),
+                ).v.toString() ==
+                '[1, -2, -1, 3, 4]')
+              [a, b, k],
+    ];
+    expect(found, [
+      [-1, 1, 2],
+    ]);
+    // 2025 ב: on a grid of halves, exactly the two answers.
+    final two = [
+      for (var a = -6; a <= 6; a++)
+        for (var b = -6; b <= 6; b++)
+          for (var k = -6; k <= 6; k++)
+            if (conv(
+                  combine(2, Sig([a / 2, b / 2, k / 2], -1), -1, const Sig([1, -1])),
+                  Sig([a / 2, b / 2, k / 2], -1),
+                ).v.map((v) => v.toDouble()).toList().toString() ==
+                '[2.0, 3.0, -2.0, -2.0, 1.0]')
+              [a / 2, b / 2, k / 2],
+    ];
+    expect(two, [
+      [-1, -0.5, 0.5],
+      [1, 1, -1],
+    ]);
+  });
+
   /// Lesson 19's own questions are checked in content_test.dart.
   test('no question was left out', () {
     final others = lessonAt(19).questions.map((q) => q.id).toSet()
@@ -815,7 +1044,8 @@ void main() {
       '2x', r'3\theta', r'5\theta', r'x\big(\tfrac\pi2\big)', //
       r'2\,\mathrm{Re}(z)', r'\tan\theta', r'e^z', r'\mathrm{Arg}(e^{tj})', r'\frac{|y|}{|x|}', //
       r'x_1[0]x_2[1]+x_1[1]x_2[0]', r'-x_2[-3]', r'x_1[0]x_2[0]', //
-      r'\frac{aN}2e^{\varphi j}', r'\frac{aN}2', r'\pi\big(1-\frac1N\big)',
+      r'\frac{aN}2e^{\varphi j}', r'\frac{aN}2', r'\pi\big(1-\frac1N\big)', //
+      'T(x)', 'a^2', '2ab', '2q', '2a^2', '4ab-a', '2m-1', 'b^2', 'a+b', 'u[n]',
     };
     var held = 0;
     final wrong = <String>[];
