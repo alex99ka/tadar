@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tadar/study/content/course.dart';
 import 'package:tadar/study/model.dart';
+import 'package:tadar/ui/study/blocks.dart';
 import 'package:tadar/ui/study/rich.dart';
 import 'package:tadar/ui/theme.dart';
 
@@ -84,5 +86,30 @@ void main() {
         inOrder(t, s, width);
       }
     }
+  });
+
+  testWidgets('a table keeps its lines on black paper', (t) async {
+    final key = GlobalKey();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: appTheme(Brightness.dark),
+        home: Center(
+          child: RepaintBoundary(
+            key: key,
+            child: const MathLine(r'\begin{array}{r}1\\ \hline 2\end{array}'),
+          ),
+        ),
+      ),
+    );
+    final box = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final bytes = await t.runAsync(
+      () async => (await (await box.toImage(pixelRatio: 4)).toByteData())!,
+    );
+    final painted = [
+      for (var i = 0; i < bytes!.lengthInBytes; i += 4)
+        if (bytes.getUint8(i + 3) > 200) bytes.getUint8(i),
+    ];
+    expect(painted, isNotEmpty);
+    expect(painted.where((red) => red < 128), isEmpty);
   });
 }

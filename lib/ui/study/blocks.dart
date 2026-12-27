@@ -50,25 +50,30 @@ class MathLine extends StatelessWidget {
   final String tex;
 
   @override
-  Widget build(BuildContext context) => Snap(
-    child: Directionality(
-      textDirection: TextDirection.ltr,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 2 * square),
-        child: Center(
-          heightFactor: 1,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Math.tex(
-              tex,
-              textStyle: TextStyle(fontSize: 20, color: Pens.of(context).ink),
-              onErrorFallback: (e) => Text('⚠ $tex'),
-            ),
+  Widget build(BuildContext context) {
+    final ink = Pens.of(context).ink;
+    Widget math = Math.tex(
+      tex,
+      textStyle: TextStyle(fontSize: 20, color: ink),
+      onErrorFallback: (e) => Text('⚠ $tex'),
+    );
+    // The package paints a table's rules black, whatever the text colour.
+    if (tex.contains(r'\begin{array}')) {
+      math = ColorFiltered(colorFilter: ColorFilter.mode(ink, BlendMode.srcIn), child: math);
+    }
+    return Snap(
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 2 * square),
+          child: Center(
+            heightFactor: 1,
+            child: FittedBox(fit: BoxFit.scaleDown, child: math),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class StemsView extends StatefulWidget {
