@@ -702,7 +702,7 @@ const ch05 = Chapter('ה', 'מתאם', [
         options: [
           r'$\{2,\underset{\uparrow}{2},2\}$',
           r'$\{-2,\underset{\uparrow}{0},2\}$',
-          r'$\{4,\underset{\uparrow}{2},4\}$',
+          r'$\{4,\underset{\uparrow}{4},4\}$',
           r'$\{2,\underset{\uparrow}{1},2\}$',
         ],
         answer: 0,
@@ -729,7 +729,7 @@ const ch05 = Chapter('ה', 'מתאם', [
         options: [r'$x*\bar y$', r'$\bar x*y$', r'$\bar x*\bar y$', r'$x*y$'],
         answer: 0,
         why: r'הופכים ומצמידים את האות השני, ואז עושים קונבולוציה רגילה.',
-        traps: {1: r'זה $y\bar{*}x$.', 3: r'זה נכון רק כש-$y$ זוגי וממשי.'},
+        traps: {1: r'זה $y\bar{*}x$.', 3: r'זה נכון רק כש-$\bar y=y$.'},
       ),
       Question(
         'eo-auto',

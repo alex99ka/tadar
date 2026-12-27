@@ -209,7 +209,7 @@ const ch03 = Chapter('ג', 'פעולות על אותות', [
         options: [
           r'$\{\underset{\uparrow}{-1},8\}$',
           r'$\{\underset{\uparrow}{2},-2,12\}$',
-          r'$\{2,\underset{\uparrow}{3},4,5,12\}$',
+          r'$\{2,\underset{\uparrow}{3},8,5,12\}$',
           r'$\{\underset{\uparrow}{-1},8,12\}$',
         ],
         answer: 0,
