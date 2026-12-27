@@ -338,6 +338,194 @@ void main() {
     value('radar-gap', c(5));
   });
 
+  test('chapter ה', () {
+    num dot(List<num> a, List<num> b) => _sum((k) => a[k] * b[k], 0, a.length - 1);
+    double cosine(List<num> a, List<num> b) => dot(a, b) / sqrt(dot(a, a) * dot(b, b));
+    value('corr-inner', c(dot([1, -2, 3], [2, 1, 1])));
+    value('corr-norm', c(sqrt(dot([1, 2, 2, 4], [1, 2, 2, 4]))));
+    value('corr-cos', c(cosine([1, 1], [1, 0])));
+    value('corr-scale', c(0.6 * cosine([-2, -4], [1, 2]) * cosine([5, 5], [1, 1])));
+    _only('corr-perp', (o) => dot(texSeq(_bare(o))!.v, [1, 2, -1]) == 0);
+    words('corr-far', 'הקוסינוס הוא 1, למרות המרחק ביניהם');
+    expect(cosine([1, 1], [10, 10]), closeTo(1, 1e-12));
+
+    value('rho-calc', c(cosine([1, 2, 2], [2, 1, 2])));
+    value('rho-neg', c(cosine([1, 5, -2], [-3, -15, 6])));
+    value('rho-complex', c(1) * j.conj + j * c(1).conj);
+    words('rho-bound', 'יש טעות בחישוב');
+    value('rho-overlap', c(cosine([1, 1, 1, 1, 0, 0], [0, 0, 1, 1, 1, 1])));
+    value('rho-energy', c(3 / (sqrt(9) * sqrt(4))));
+    expect(cosine([1, 2, -4, -6, 1, 4, 0, 2], [1, 3, -3, -4, 0, 2, 0, 1]), closeTo(.9488, 1e-4));
+
+    // Straight from the definition, complex, apart from the app's own code.
+    Map<int, C> cross(List<C> x, int xs, List<C> y, int ys) => {
+      for (var n = xs - ys - y.length + 1; n < xs - ys + x.length; n++)
+        n: [
+          for (final (i, v) in x.indexed)
+            if (xs + i - n - ys >= 0 && xs + i - n - ys < y.length) v * y[xs + i - n - ys].conj,
+        ].fold(c(0), (a, b) => a + b),
+    };
+    Map<int, C> real(List<num> x, int xs, List<num> y, int ys) =>
+        cross([for (final v in x) c(v)], xs, [for (final v in y) c(v)], ys);
+    Map<int, C> read(String tex) {
+      final parts = tex.substring(2, tex.length - 2).split(',');
+      final zero = parts.indexWhere((p) => p.contains(r'\uparrow'));
+      return {for (final (i, p) in parts.indexed) i - zero: texValue(p)};
+    }
+
+    bool same(Map<int, C> a, Map<int, C> b) =>
+        [for (var n = -30; n <= 30; n++) (a[n] ?? c(0)).near(b[n] ?? c(0))].every((s) => s);
+    int peak(Map<int, C> x) => x.keys.reduce((a, b) => x[a]!.re >= x[b]!.re ? a : b);
+
+    const wave = <num>[1, 4, -2, 3];
+    _only('xc-shift', (o) => _bare(o) == 'n=${peak(real(wave, 5, wave, 0))}');
+    value('xc-value', real([1, 2, 3], 0, [1, 1], 0)[1]!);
+    _only('xc-seq', (o) => same(read(_bare(o)), real([1, 2], 0, [3, 1], 0)));
+    final span = real(List.filled(5, 1), 2, List.filled(3, 1), 1).keys;
+    _only('xc-start', (o) => _bare(o) == '[${span.first},${span.last}]');
+    _only('xc-conj', (o) => same(read(_bare(o)), {0: c(1), -1: j.conj, -2: c(2)}));
+    final flat = real(List.filled(8, 1), -2, List.filled(5, 1), -2);
+    value('xc-flat', flat[peak(flat)]!);
+    expect(
+      [
+        for (final n in flat.keys)
+          if (flat[n]!.near(c(5))) n,
+      ],
+      [0, 1, 2, 3],
+    );
+    // The sequences the cards print.
+    const xr = <num>[-1, 1, 3, -2], yr = <num>[2, 0, -1, 3];
+    expect(same(real(xr, -1, yr, 0), read(r'\{-3,4,8,-11,\underset{\uparrow}{4},6,-4\}')), isTrue);
+    expect(same(real(yr, 0, xr, -1), read(r'\{-4,6,\underset{\uparrow}{4},-11,8,4,-3\}')), isTrue);
+    expect(xcorr(const Sig(xr, -1), const Sig(yr)).v, [-3, 4, 8, -11, 4, 6, -4]);
+    expect(xcorr(const Sig(xr, -1), const Sig(yr)).start, -4);
+    final xj = [c(1), j, c(-1), -j], ones = [c(1), c(1), c(1)];
+    expect(
+      same(cross(xj, 0, ones, 0), read(r'\{1,1+j,\underset{\uparrow}{j},-1,-1-j,-j\}')),
+      isTrue,
+    );
+    expect(
+      same(cross(ones, 0, xj, 0), read(r'\{j,-1+j,-1,\underset{\uparrow}{-j},1-j,1\}')),
+      isTrue,
+    );
+    expect(xcorr(rect(4, 6), rect(1, 3)).v.map((v) => v / 3), [1 / 3, 2 / 3, 1, 2 / 3, 1 / 3]);
+    // The hands-on windows, for every setting.
+    for (final l in lessons.where((l) => l.n == 25)) {
+      final g = l.cards.expand((k) => k.blocks).whereType<Graph>().single;
+      for (var half = 1.0; half <= 3; half++) {
+        for (var more = 0.0; more <= 6; more++) {
+          final out = xcorr(
+            rect(-half.round(), (more + half).round()),
+            rect(-half.round(), half.round()),
+          );
+          for (var n = -8; n < 14; n++) {
+            expect(g.traces.single.at(n * 1.0, [half, more]), out[n]);
+          }
+        }
+      }
+    }
+
+    _only('eo-which', (o) {
+      final f = [
+        for (final n in [-3.0, -1.0, 0.0, 1.0, 3.0]) texValue(_bare(o), vars: {'n': c(n)}).re,
+      ];
+      return f[0] == -f[4] && f[1] == -f[3] && f[2] == 0;
+    });
+    value('eo-zero', c(0 - 4));
+    _only('eo-part', (o) {
+      const x = Sig([2, 4]);
+      return same(read(_bare(o)), {for (var n = -1; n < 2; n++) n: c((x[n] + x[-n]) / 2)});
+    });
+    _only('eo-bar', (o) => same(read(_bare(o)), {-1: j.conj, 0: c(2), 1: c(1)}));
+    // The seven identities, on two complex signals.
+    Map<int, C> star(Map<int, C> x, Map<int, C> y) {
+      final out = <int, C>{};
+      for (final MapEntry(:key, :value) in x.entries) {
+        for (final o in y.entries) {
+          out[key + o.key] = (out[key + o.key] ?? c(0)) + value * o.value;
+        }
+      }
+      return out;
+    }
+
+    Map<int, C> bar(Map<int, C> x) => {for (final e in x.entries) -e.key: e.value.conj};
+    Map<int, C> plus(Map<int, C> x, Map<int, C> y) => {
+      for (final n in {...x.keys, ...y.keys}) n: (x[n] ?? c(0)) + (y[n] ?? c(0)),
+    };
+    Map<int, C> corr(Map<int, C> x, Map<int, C> y) => {
+      for (var n = -20; n <= 20; n++)
+        n: [for (final e in x.entries) e.value * (y[e.key - n] ?? c(0)).conj]
+            .reduce((a, b) => a + b),
+    };
+    final x = {-1: c(1, 2), 0: c(-1), 2: c(0, 3)}, y = {0: c(2, -1), 1: c(1, 1)};
+    final z = {-2: c(1), 1: c(0, -2)};
+    _only(
+      'eo-identity',
+      (o) => same(corr(x, y), switch (_bare(o)) {
+        r'x*\bar y' => star(x, bar(y)),
+        r'\bar x*y' => star(bar(x), y),
+        r'\bar x*\bar y' => star(bar(x), bar(y)),
+        _ => star(x, y),
+      }),
+    );
+    expect(same(bar(plus(x, y)), plus(bar(x), bar(y))), isTrue);
+    expect(same(bar(star(x, y)), star(bar(x), bar(y))), isTrue);
+    expect(same(bar(corr(x, y)), corr(y, x)), isTrue);
+    expect(same(corr(x, plus(y, z)), plus(corr(x, y), corr(x, z))), isTrue);
+    expect(same(corr(star(x, y), z), star(x, corr(y, z))), isTrue);
+    expect(same(corr(corr(x, y), corr(x, y)), corr(corr(x, x), corr(y, y))), isTrue);
+    final even = {-1: c(3), 0: c(1), 1: c(3)}, odd = {-2: c(-1), 2: c(1)};
+    expect(
+      same(bar(corr(even, odd)), {for (final e in corr(even, odd).entries) e.key: -e.value}),
+      isTrue,
+    );
+    value('eo-auto', c(7));
+
+    words('app-delay', '40 מילישניות');
+    words('app-norm', 'כי קטע של מספרים גדולים מנצח גם בלי להיות דומה');
+    List<double> likeness(List<num> x, List<num> y) => [
+      for (var n = 0; n + y.length <= x.length; n++) cosine(x.sublist(n, n + y.length), y),
+    ];
+    final like = likeness([0, 2, 1, 0, 3, 6], [2, 1]);
+    _only('app-local', (o) => _bare(o) == 'n=${like.indexOf(like.reduce(max))}');
+    value('app-period', c(6));
+    value(
+      'app-zero',
+      real([2, -1, 3], 0, [2, -1, 3], 0).values.reduce((a, b) => a.re > b.re ? a : b),
+    );
+    words('app-noise', 'חזר רק רעש, ואין מטרה');
+    final found = likeness([3, 3, 2, 4, 1, 3, 8, 4, 0, 3, 8, 0, 7, 7, 7, 1, 2, 2], [3, 7, 5]);
+    final best = [...found]..sort();
+    expect([found.indexOf(best.last), found.indexOf(best[14])], [5, 15]);
+    expect(best.last, closeTo(.989, 5e-4));
+    // The drawings of the concepts.
+    for (final id in ['cross-correlation', 'autocorrelation']) {
+      final rows = (termById(id).example as Stems).rows;
+      final out = xcorr(rows.first.sig, rows[rows.length - 2].sig);
+      expect(rows.last.sig.v, out.v, reason: id);
+      expect(rows.last.sig.start, out.start, reason: id);
+    }
+    // What the pictures of the last lesson claim.
+    final graphs = lessonAt(27).cards.expand((k) => k.blocks).whereType<Graph>().toList();
+    for (var r = 0.0; r <= 2; r += .25) {
+      final y = [
+        for (var n = 0; n < 24; n++) graphs[0].traces.single.at(n * 1.0, [r]),
+      ];
+      final all = [for (var n = 0; n < 20; n++) _sum((i) => n + i < 24 ? y[n + i] * i : 0, 0, 4)];
+      expect(all.indexOf(all.reduce(max)), 9);
+      expect(graphs[1].traces.single.at(9, [r]), closeTo(all[9], 1e-9));
+    }
+    final auto = [for (var n = 0; n < 100; n++) graphs[4].traces.single.at(n * 1.0, const [])];
+    expect(auto.first, closeTo(1, 1e-9));
+    expect(
+      [
+        for (var n = 1; n < 99; n++)
+          if (auto[n] > auto[n - 1] && auto[n] > auto[n + 1]) n,
+      ],
+      [10, 22, 32, 49, 59, 70, 81, 89, 98],
+    );
+  });
+
   test('chapter ו', () {
     formula('cos2-open', (t) => c(pow(cos(3 * pi * t), 2)), of: 't');
     value('cos2-freq', c(freqs((t) => pow(cos(5 * pi * t), 2) * 1.0, 2).single), unit: 'הרץ');
@@ -1172,6 +1360,30 @@ void main() {
   });
 
   /// Lesson 19's own questions are checked in content_test.dart.
+  test('chapter יא', () {
+    // The code itself, and what it prints, run in tool/check_code.py.
+    words('py-list-add', r'$\texttt{[1, 2, 3, 4]}$');
+    words('py-j', r'$\texttt{2-1j}$');
+    words('py-cdot', r'$\texttt{np.sum(u*np.conj(v))}$');
+    words('py-flip', r'$\texttt{([2,1,5],-5)}$');
+    words('py-negative', r'$\texttt{-1}$');
+    final out = conv(const Sig([1, 1], -2), const Sig([1, 3], 5));
+    words('py-conv', '\$\\texttt{([${out.v.join(',')}],${out.start})}\$');
+    value('py-fft0', dft([2, -1, 4, 3], 0));
+    words('py-arange', r'$0,1,2,3$');
+    value('py-krange', c(30 - (-29) + 1));
+    words('py-wrap', '\$\\texttt{F[${-3 % 8}]}\$');
+    value('py-angle', c(c(-2).angle));
+    final train = [for (var n = 0; n < 120; n++) n < 12 ? 1 : 0];
+    final zero = [for (var k = 1; k < 120; k++) k].firstWhere((k) => dft(train, k).abs < 1e-9);
+    words('py-train', '\$k=$zero\$');
+    // The slider draws |F[k]| against k/N.
+    final g = lessonAt(67).cards.last.blocks.whereType<Graph>().single.traces.single;
+    for (var k = -59; k <= 60; k++) {
+      expect(g.at(k / 120, [12, 120]), closeTo(dft(train, k).abs, 1e-6));
+    }
+  });
+
   test('no question was left out', () {
     final others = lessonAt(19).questions.map((q) => q.id).toSet()
       ..addAll(lessonAt(18).questions.map((q) => q.id));
@@ -1267,6 +1479,7 @@ void main() {
       r'x_1[0]x_2[1]+x_1[1]x_2[0]', r'-x_2[-3]', r'x_1[0]x_2[0]', //
       r'\frac{aN}2e^{\varphi j}', r'\frac{aN}2', r'\pi\big(1-\frac1N\big)', //
       'T(x)', 'a^2', '2ab', '2q', '2a^2', '4ab-a', '2m-1', 'b^2', 'a+b', 'u[n]',
+      r'\cos\theta', r'\bar x[n]', r'\bar y', //
       r'-6\pi f', r'4\pi f', r'1+2\cos(2\pi f)', r'\cos(2\pi f)', //
     };
     var held = 0;

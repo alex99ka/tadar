@@ -8,7 +8,8 @@ const _notation = '''
 - \$\\Delta_S[n]\$ היא תגובת ההלם של המערכת S. \$T\\circ S\$ הוא חיבור בטור, \$S+T\$ חיבור במקביל.
 - \$\\mathcal{F}_x[k]\$ הוא ה-DFT, בלי נרמול. \$H_S(f)\$ היא תגובת התדר, כאשר f הוא תדר מנורמל (לא ω).
 - \$j=\\sqrt{-1}\$, ו-Arg תמיד בקטע \$(-\\pi,\\pi]\$.
-- \$\\mathrm{rect}_a^b\$ שווה 1 כאשר \$a\\le n\\le b\$ ואפס בשאר.''';
+- \$\\mathrm{rect}_a^b\$ שווה 1 כאשר \$a\\le n\\le b\$ ואפס בשאר.
+- מתאם צולב נכתב \$(x_1\\bar{*}x_2)[n]=\\sum_k x_1[k]\\overline{x_2[k-n]}\$, ו-\$\\bar x[n]=\\overline{x[-n]}\$.''';
 
 const _letters = ['א', 'ב', 'ג', 'ד', 'ה'];
 
@@ -29,19 +30,21 @@ String plain(Block b) => switch (b) {
   LongMul(:final a, :final b, :final aName, :final bName) =>
     'טבלת כפל ארוך של \$$aName=${seqTex(a)}\$ ו-\$$bName=${seqTex(b)}\$. '
         'התוצאה \$${seqTex(conv(a, b))}\$.',
-  ConvLab(:final a, :final b) =>
-    '[הדגמה אינטראקטיבית של קונבולוציה, בהתחלה \$x_1=${seqTex(a)}\$ ו-\$x_2=${seqTex(b)}\$]',
+  ConvLab(:final a, :final b, :final corr) =>
+    '[הדגמה אינטראקטיבית של ${corr ? 'מתאם צולב' : 'קונבולוציה'}, בהתחלה \$x_1=${seqTex(a)}\$ ו-\$x_2=${seqTex(b)}\$]',
   Graph(:final traces, :final x, :final knobs, :final say) => [
     'גרף בתחום ${_range(x)}: ${traces.where((t) => t.name.isNotEmpty).map((t) => '\$${t.name}\$${t.every == null ? '' : ' (דגימות)'}').join(', ')}.',
     if (knobs.isNotEmpty) _knobs(knobs),
     if (say != null) 'כתוב מתחתיו: ${say([for (final k in knobs) k.at])}',
   ].join(' '),
-  Plane(:final dots, :final moving, :final knobs, :final say) => [
-    'המישור המרוכב, עם הנקודות '
-        '${(moving?.call([for (final k in knobs) k.at]) ?? dots).map((d) => '\$${d.name.isEmpty ? '' : '${d.name}='}${short(d.re)}${d.im < 0 ? '-' : '+'}${short(d.im.abs())}j\$').join(', ')}.',
+  Plane(:final dots, :final moving, :final knobs, :final say, :final axes) => [
+    '${axes == null ? 'המישור המרוכב, עם הנקודות' : 'חצים במישור (שתי דגימות לכל אות):'} '
+        '${(moving?.call([for (final k in knobs) k.at]) ?? dots).map((d) => '\$${d.name.isEmpty ? '' : '${d.name}='}${axes != null ? '(${short(d.re)},${short(d.im)})' : '${short(d.re)}${d.im < 0 ? '-' : '+'}${short(d.im.abs())}j'}\$').join(', ')}.',
     if (knobs.isNotEmpty) _knobs(knobs),
     if (say != null) 'כתוב מתחתיו: ${say([for (final k in knobs) k.at])}',
   ].join(' '),
+  Code(:final text, :final out) =>
+    '```python\n$text\n```${out == null ? '' : '\nמודפס:\n```\n$out\n```'}',
   Grid(:final rows) => rows.map((r) => '| ${r.join(' | ')} |').join('\n'),
   Steps(:final steps) => [
     for (final (i, s) in steps.indexed)

@@ -49,6 +49,7 @@ class BlockView extends StatelessWidget {
         Graph b => GraphView(b),
         Plane b => PlaneView(b),
         Grid b => GridBlockView(b),
+        Code b => CodeView(b),
       },
     );
   }
@@ -274,6 +275,77 @@ class ShotView extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Python on the page: one line of code to a line of paper, always from the left.
+class CodeView extends StatelessWidget {
+  const CodeView(this.block, {super.key});
+  final Code block;
+
+  static final _words = RegExp(r'(#.*)|\b(def|return|for|in|if|import|from|as)\b');
+
+  @override
+  Widget build(BuildContext context) {
+    final pens = Pens.of(context);
+    final style = noteText(
+      pens,
+      size: 15,
+    ).copyWith(fontFamily: 'packages/flutter_math_fork/KaTeX_Typewriter');
+    List<TextSpan> marked(String line) {
+      final spans = <TextSpan>[];
+      line.splitMapJoin(
+        _words,
+        onMatch: (m) {
+          final color = m[1] == null ? pens.plum : pens.muted;
+          spans.add(TextSpan(text: m[0], style: TextStyle(color: color)));
+          return '';
+        },
+        onNonMatch: (s) {
+          spans.add(TextSpan(text: s));
+          return '';
+        },
+      );
+      return spans;
+    }
+
+    Widget lines(String text, {required bool code}) => Align(
+      alignment: Alignment.centerLeft,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final line in text.split('\n'))
+              Text.rich(TextSpan(children: code ? marked(line) : null, text: code ? null : line),
+                  softWrap: false, style: code ? style : style.copyWith(color: pens.plum)),
+          ],
+        ),
+      ),
+    );
+    return Padding(
+      padding: noteSide.add(const EdgeInsets.only(bottom: square / 2)),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Snap(child: lines(block.text, code: true)),
+            if (block.out case final out?) ...[
+              Align(
+                alignment: Alignment.centerRight,
+                child: Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: Text('מודפס:', style: noteText(pens, size: 15, color: pens.muted)),
+                ),
+              ),
+              Snap(child: lines(out, code: false)),
+            ],
+          ],
+        ),
       ),
     );
   }

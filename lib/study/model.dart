@@ -159,9 +159,11 @@ class LongMul extends Block {
 }
 
 /// Hands-on convolution: drag x₁'s samples, move n, watch the sum and output.
+/// With [corr], cross correlation: x₂ slides without turning over.
 class ConvLab extends Block {
-  const ConvLab(this.a, this.b);
+  const ConvLab(this.a, this.b, {this.corr = false});
   final Sig a, b;
+  final bool corr;
 }
 
 /// A number line. With [pi], the numbers are multiples of π; with [frac],
@@ -253,6 +255,7 @@ class Plane extends Block {
     this.closed = false,
     this.knobs = const [],
     this.drag = false,
+    this.axes,
     this.say,
   });
   final List<Dot> dots;
@@ -266,7 +269,17 @@ class Plane extends Block {
   final bool closed;
   final List<Knob> knobs;
   final bool drag;
+
+  /// For vectors of two samples: what the axes are, instead of Re and Im.
+  final (String, String)? axes;
   final String Function(List<double> k)? say;
+}
+
+/// Python, and what it prints. tool/check_code.py runs every one of them.
+class Code extends Block {
+  const Code(this.text, {this.out});
+  final String text;
+  final String? out;
 }
 
 /// A ruled table; the first row is its head.

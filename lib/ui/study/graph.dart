@@ -250,15 +250,21 @@ class _GraphPainter extends CustomPainter {
     }
     for (final t in g.traces.where((t) => t.every != null)) {
       final gap = t.every!(k);
-      final r = gap / (ax.step * ux) * w < 9 ? 3.0 : 5.0;
+      final apart = gap / (ax.step * ux) * w;
+      final r = apart < 5
+          ? 2.0
+          : apart < 9
+          ? 3.0
+          : 5.0;
       final from = (ax.from * ux / gap - 1e-9).ceil(), to = (ax.to * ux / gap + 1e-9).floor();
       for (var n = from; n <= to; n++) {
         final v = t.at(n * gap, k);
         if (!v.isFinite) continue;
         final at = Offset(px(n * gap), py(v));
         final pen = Paint()..color = _ink(pens, t);
+        // Closer than that, the ring would eat the sample next to it.
+        if (r == 5) canvas.drawCircle(at, r + 2, Paint()..color = pens.paper);
         canvas
-          ..drawCircle(at, r + 2, Paint()..color = pens.paper)
           ..drawLine(
             Offset(at.dx, zero),
             at,
@@ -347,7 +353,7 @@ class _PlaneViewState extends State<PlaneView> {
             return Directionality(
               textDirection: TextDirection.ltr,
               child: Semantics(
-                label: 'המישור המרוכב',
+                label: p.axes == null ? 'המישור המרוכב' : 'חצים במישור',
                 child: !p.drag
                     ? drawing
                     : RawGestureDetector(
@@ -408,8 +414,9 @@ class _PlanePainter extends CustomPainter {
     _arrow(canvas, zero - Offset(reach, 0), zero + Offset(reach, 0), axis);
     _arrow(canvas, zero + Offset(0, reach), zero - Offset(0, reach), axis);
     final small = TextStyle(fontSize: 12, color: pens.muted, backgroundColor: pens.paper);
-    _write(canvas, 'Re', zero + Offset(reach + 2, 13), small);
-    _write(canvas, 'Im', zero + Offset(-15, -reach + 4), small);
+    final (across, up) = p.axes ?? ('Re', 'Im');
+    _write(canvas, across, zero + Offset(reach + 2, 13), small);
+    _write(canvas, up, zero + Offset(-8.0 - 4 * up.length, -reach + 4), small);
     final step = u < 20 ? (40 / u).ceil() : 1;
     for (var i = step; i <= p.size; i += step) {
       for (final s in [-1, 1]) {

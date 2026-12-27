@@ -24,6 +24,9 @@ Sig conv(Sig a, Sig b) {
   return Sig(out, a.start + b.start);
 }
 
+/// Cross correlation of real signals: Σ a[k]·b[k−n].
+Sig xcorr(Sig a, Sig b) => conv(a, Sig([...b.v.reversed], -b.end));
+
 /// c₁·a + c₂·b.
 Sig combine(num c1, Sig a, num c2, Sig b) {
   final from = a.start < b.start ? a.start : b.start;

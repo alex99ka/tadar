@@ -4,38 +4,17 @@ import 'ch01_complex.dart';
 import 'ch02_sampling.dart';
 import 'ch03_operations.dart';
 import 'ch04_convolution.dart';
+import 'ch05_correlation.dart';
 import 'ch06_fourier.dart';
 import 'ch07_dft.dart';
 import 'ch08_leakage.dart';
 import 'ch09_systems.dart';
 import 'ch10_response.dart';
-
-const _bg = Weight.background;
+import 'ch11_python.dart';
 
 /// The whole course in study order. Lessons without cards are still being
 /// written and show as such.
-const course = <Chapter>[
-  ch01,
-  ch02,
-  ch03,
-  ch04,
-  Chapter('ה', 'מתאם', [
-    Lesson(23, 'זווית בין אותות', _bg, 'הרצאה 6'),
-    Lesson(24, 'מתאם מנורמל', _bg, 'הרצאה 7'),
-    Lesson(25, 'מתאם צולב', _bg, 'הרצאה 7, מטלה 3'),
-    Lesson(26, 'אותות זוגיים ואי-זוגיים', _bg, 'מטלה 3'),
-    Lesson(27, 'רעש, תבניות ומחזור', _bg, 'הרצאה 8, מטלה 3'),
-  ]),
-  ch06,
-  ch07,
-  ch08,
-  ch09,
-  ch10,
-  Chapter('יא', 'Python', [
-    Lesson(66, 'אותות וקונבולוציה בקוד', _bg, 'מטלות 1–3'),
-    Lesson(67, 'DFT וגרפים בקוד', _bg, 'מטלות 1, 4'),
-  ]),
-];
+const course = <Chapter>[ch01, ch02, ch03, ch04, ch05, ch06, ch07, ch08, ch09, ch10, ch11];
 
 final lessons = [for (final c in course) ...c.lessons];
 Lesson lessonAt(int n) => lessons[n - 1];

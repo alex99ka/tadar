@@ -92,6 +92,7 @@ void main() {
       Plane(:final knobs) => knobs.isEmpty ? 10 : 25,
       LongMul() || ConvLab() => 40,
       Grid(:final rows) => rows.length * 4,
+      Code(:final text) => text.split('\n').length * 4,
       Dft() => 20,
       Stems() || Shot() || Diagram() => 8,
     };

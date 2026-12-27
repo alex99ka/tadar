@@ -240,7 +240,7 @@ class _StemPainter extends CustomPainter {
             canvas,
             write(s.sig[n].toDouble()),
             // No room under a long negative stem: over the axis instead.
-            at.dy + 15 > floor - 8
+            s.sig[n] < 0 && at.dy + 15 > floor - 8
                 ? Offset(at.dx, y(0) - 13)
                 : at + Offset(0, s.sig[n] < 0 ? 15 : -15),
             TextStyle(
@@ -466,21 +466,24 @@ class ConvLabView extends StatefulWidget {
 class _ConvLabViewState extends State<ConvLabView> {
   static const _limit = 3;
   late final List<num> _a = [...widget.block.a.v];
-  late int _n = widget.block.a.start + widget.block.b.start + 2;
+  late int _n =
+      (widget.block.corr ? xcorr : conv)(widget.block.a, widget.block.b).start + 2;
 
   @override
   Widget build(BuildContext context) {
     final pens = Pens.of(context);
     final b = widget.block.b;
     final a = Sig(_a, widget.block.a.start);
-    final out = conv(a, b);
+    final corr = widget.block.corr;
+    final out = (corr ? xcorr : conv)(a, b);
     final lo = out.start - 1, hi = out.end + 1;
-    final from = lo - b.end + 1, to = hi;
-    // x₂[n−k] as a signal in k.
-    final flipped = Sig([for (var k = _n - b.end; k <= _n - b.start; k++) b[_n - k]], _n - b.end);
+    final from = corr ? min(lo, lo + b.start) : lo - b.end + 1;
+    final to = corr ? max(hi, hi + b.end) : hi;
+    // x₂[n−k], or x₂[k−n], as a signal in k.
+    final moved = corr ? Sig(b.v, _n + b.start) : Sig([...b.v.reversed], _n - b.end);
     final terms = [
       for (var k = a.start; k <= a.end; k++)
-        if (_n - k >= b.start && _n - k <= b.end) (a[k], b[_n - k]),
+        if (k >= moved.start && k <= moved.end) (a[k], moved[k]),
     ];
     final sum = terms.isEmpty
         ? 'אין חפיפה, ולכן 0'
@@ -493,13 +496,16 @@ class _ConvLabViewState extends State<ConvLabView> {
           padding: noteSide,
           child: Wrap(
             spacing: 18,
-            children: [PlotKey(pens.input, r'x_1[k]'), PlotKey(pens.system, r'x_2[n-k]')],
+            children: [
+              PlotKey(pens.input, r'x_1[k]'),
+              PlotKey(pens.system, corr ? r'x_2[k-n]' : r'x_2[n-k]'),
+            ],
           ),
         ),
         Directionality(
           textDirection: TextDirection.ltr,
           child: StemPlot(
-            series: [Series(flipped, pens.system, dx: 5), Series(a, pens.input, dx: -5)],
+            series: [Series(moved, pens.system, dx: 5), Series(a, pens.input, dx: -5)],
             from: from,
             to: to,
             top: _limit,
@@ -525,7 +531,7 @@ class _ConvLabViewState extends State<ConvLabView> {
             ],
           ),
         ),
-        Padding(padding: noteSide, child: PlotKey(pens.plum, r'(x_1*x_2)[n]')),
+        Padding(padding: noteSide, child: PlotKey(pens.plum, corr ? r'(x_1\bar{*}x_2)[n]' : r'(x_1*x_2)[n]')),
         Directionality(
           textDirection: TextDirection.ltr,
           child: StemPlot.fit(
