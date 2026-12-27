@@ -1,0 +1,95 @@
+import 'content/course.dart';
+import 'content/terms.dart';
+import 'dsp.dart';
+import 'model.dart';
+
+const _notation = '''
+- אות בדיד נכתב כסדרה עם חץ תחת n=0, למשל \$\\{1,\\underset{\\uparrow}{2},3\\}\$. מחוץ לסדרה הכול אפס.
+- \$\\Delta_S[n]\$ היא תגובת ההלם של המערכת S. \$T\\circ S\$ הוא חיבור בטור, \$S+T\$ חיבור במקביל.
+- \$\\mathcal{F}_x[k]\$ הוא ה-DFT, בלי נרמול. \$H_S(f)\$ היא תגובת התדר, כאשר f הוא תדר מנורמל (לא ω).
+- \$j=\\sqrt{-1}\$, ו-Arg תמיד בקטע \$(-\\pi,\\pi]\$.
+- \$\\mathrm{rect}_a^b\$ שווה 1 כאשר \$a\\le n\\le b\$ ואפס בשאר.''';
+
+const _letters = ['א', 'ב', 'ג', 'ד', 'ה'];
+
+/// The words of a block, for someone who can't see the screen. Graphs become
+/// the numbers behind them.
+String plain(Block b) => switch (b) {
+  P(:final text) => text,
+  M(:final tex) => '\$\$$tex\$\$',
+  Stems(:final rows) => [
+    for (final r in rows) 'גרף דגימות: \$${r.name}=${seqTex(r.sig)}\$',
+  ].join('\n'),
+  Shot(:final source, :final caption) => '[צילום מהמחברת, $source. ${caption ?? ''}]',
+  LongMul(:final a, :final b, :final aName, :final bName) =>
+    'טבלת כפל ארוך של \$$aName=${seqTex(a)}\$ ו-\$$bName=${seqTex(b)}\$. '
+        'התוצאה \$${seqTex(conv(a, b))}\$.',
+  ConvLab(:final a, :final b) =>
+    '[הדגמה אינטראקטיבית של קונבולוציה, בהתחלה \$x_1=${seqTex(a)}\$ ו-\$x_2=${seqTex(b)}\$]',
+  Steps(:final steps) => [
+    for (final (i, s) in steps.indexed)
+      'צעד ${i + 1}: ${s.text}${s.tex == null ? '' : '\n\$\$${s.tex}\$\$'}',
+  ].join('\n'),
+};
+
+/// Everything needed to answer without having seen the app: the course and
+/// its notation, the lesson and what it covered so far, the whole question
+/// with what was picked and the solution, or the card on screen.
+String askClaudeText({
+  required Lesson lesson,
+  LessonCard? card,
+  Question? question,
+  List<int>? order,
+  int? picked,
+  String doubt = '',
+  int pictures = 0,
+}) {
+  final body = question != null
+      ? [question.text, ...question.given.map(plain), ...question.options, question.why].join('\n')
+      : card == null
+      ? lesson.goal
+      : [card.title, ...card.blocks.map(plain)].join('\n');
+  final shown = order ?? [for (var i = 0; i < (question?.options.length ?? 0); i++) i];
+  final at = card == null ? lesson.cards.length : lesson.cards.indexOf(card);
+  final chapter = chapterOf(lesson);
+
+  return [
+    'אני לומד למבחן בקורס "מבוא לעיבוד אותות סיפרתי" (DSP), ומשהו לא ברור לי. '
+        'הסבר לי בעברית, שלב אחרי שלב, בסימונים של הקורס שמופיעים כאן. '
+        'אם יש טעות בחומר עצמו, תגיד.',
+    '## מה לא הבנתי\n${doubt.trim().isEmpty ? (question == null ? 'את הכרטיס הזה. הסבר אותו אחרת, עם דוגמה.' : 'את הדרך לתשובה. הסבר למה היא נכונה ולמה האחרות לא.') : doubt.trim()}',
+    [
+      '## ההקשר',
+      'פרק ${chapter.letter}, ${chapter.title}. שיעור ${lesson.n}: ${lesson.title}.',
+      if (lesson.goal.isNotEmpty) 'מטרת השיעור: ${lesson.goal}',
+      'מקור: ${lesson.source}.',
+      if (lesson.exams.isNotEmpty) 'הופיע במבחנים: ${lesson.exams.join('; ')}.',
+      if (at > 0) 'מה השיעור כבר הסביר: ${lesson.cards.take(at).map((c) => c.title).join('; ')}.',
+      if (lesson.formulas.isNotEmpty)
+        'נוסחאות השיעור:\n${lesson.formulas.map((f) => '- \$$f\$').join('\n')}',
+    ].join('\n'),
+    '### סימונים בקורס\n${_notation.trim()}',
+    if (termsIn(body).isNotEmpty)
+      '### מושגים שמופיעים כאן\n${termsIn(body).map((t) => '- ${t.name}: ${t.short}').join('\n')}',
+    if (question != null)
+      [
+        '## השאלה המלאה',
+        question.text,
+        ...question.given.map(plain),
+        for (final (i, o) in shown.indexed) '${_letters[i]}. ${question.options[o]}',
+        '',
+        if (picked != null)
+          'עניתי: ${_letters[shown.indexOf(picked)]}${picked == question.answer ? ' (נכון)' : ' (לא נכון)'}'
+        else
+          'עוד לא עניתי.',
+        'התשובה הנכונה: ${_letters[shown.indexOf(question.answer)]}',
+        'ההסבר שקיבלתי: ${question.why}',
+      ].join('\n')
+    else if (card != null)
+      '## הכרטיס שעל המסך\n**${card.title}**\n${card.blocks.map(plain).join('\n')}',
+    if (pictures > 0)
+      pictures == 1
+          ? '## תמונה\nמצורף צילום המסך שלי.'
+          : '## תמונות\nמצורפות $pictures תמונות: המסך שלי וצילומים מהמחברת.',
+  ].join('\n\n');
+}

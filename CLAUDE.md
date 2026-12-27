@@ -1,0 +1,26 @@
+# tadar: context
+
+Study app for Alex's DSP exam (default date 14.2.2027). Hebrew RTL. Approved plan:
+67 lessons in 11 chapters, spaced review 1/3/7/14 days, 5 past papers, "ask
+Claude" export without an API. Built in stages, see TASKS.md.
+
+- **Design: an invested squared notebook** (his words), not app cards. The page
+  is squares of 28 px: a line of text is one square high (`noteText`), samples sit
+  on crossings, `Snap` puts everything back on the lines. The margin holds
+  numbers and answer letters. No boxes with rounded corners, no shadows except
+  under things stuck on the page. Printed type only: the one handwriting is his,
+  in the crops.
+- **Colours are fixed in every lesson**: blue = input, orange = system, plum =
+  output. Only `lib/ui/theme.dart` writes colours (a test checks).
+- **Course notation wins** over textbook notation: arrow under n=0, F_x[k]
+  unnormalised, H_S(f), Arg in (-pi, pi]. The list is in `ask_claude.dart`.
+- **Every numeric answer is checked** against `dsp.dart` in `test/content_test.dart`.
+  In content the right answer is always option 0; the player shuffles.
+- **Inline formulas in Hebrew lines**: Flutter orders them backwards. `Rich` fixes it
+  (`test/rich_test.dart`). Always write text with `$...$` through `Rich`.
+- A concept in `terms.dart` links itself wherever it appears.
+- Notebook mistakes are taught right and marked `Mark.fix`.
+- The repo is private (notebook + past papers), so in-app updates can't work
+  without a token: Settings links to the releases page. Trial builds are tagged
+  `trial-*`, which doesn't start the release workflow. Never 1.0.0 without "שחרר".
+- No homelab server: reminders are local, `server/` was dropped from the starter.

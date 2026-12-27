@@ -1,0 +1,162 @@
+// Renders the real screens with the real fonts, at a phone's size, in both
+// themes. Overflow or a formula that can't be drawn fails; the pictures land in
+// build/shots for a look.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tadar/study/content/course.dart';
+import 'package:tadar/study/content/terms.dart';
+import 'package:tadar/study/progress.dart';
+import 'package:tadar/ui/home_screen.dart';
+import 'package:tadar/ui/study/lesson_player.dart';
+import 'package:tadar/ui/study/term_sheet.dart';
+import 'package:tadar/ui/theme.dart';
+
+Future<void> loadFonts() async {
+  final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+  for (final family in manifest.cast<Map<String, dynamic>>()) {
+    final loader = FontLoader(family['family'] as String);
+    for (final f in family['fonts'] as List) {
+      loader.addFont(rootBundle.load((f as Map)['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+final _root = GlobalKey();
+
+Future<void> show(
+  WidgetTester t,
+  Widget home,
+  Brightness b, {
+  Size size = const Size(360, 760),
+}) async {
+  t.view
+    ..physicalSize = size * 2
+    ..devicePixelRatio = 2;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(
+    RepaintBoundary(
+      key: _root,
+      child: MediaQuery(
+        data: MediaQueryData(size: size, devicePixelRatio: 2, disableAnimations: true),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: appTheme(b),
+          locale: const Locale('he'),
+          supportedLocales: const [Locale('he')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          builder: (_, child) => MediaQuery(
+            data: MediaQueryData(size: size, devicePixelRatio: 2, disableAnimations: true),
+            child: child!,
+          ),
+          home: home,
+        ),
+      ),
+    ),
+  );
+  // Images decode outside the test's fake clock.
+  await t.runAsync(() async {
+    for (final e in find.byType(Image).evaluate()) {
+      await precacheImage((e.widget as Image).image, e);
+    }
+  });
+  await t.pump(const Duration(milliseconds: 400));
+}
+
+Future<void> snap(WidgetTester t, String name) async {
+  debugDisableShadows = false; // the test default paints them as solid blocks
+  for (final r in t.allRenderObjects) {
+    r.markNeedsPaint();
+  }
+  await t.pump();
+  expect(find.textContaining('⚠'), findsNothing, reason: '$name: a formula did not parse');
+  await t.runAsync(() async {
+    final box = _root.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final png = await (await box.toImage(pixelRatio: 2)).toByteData(format: ui.ImageByteFormat.png);
+    File('build/shots/$name.png')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(png!.buffer.asUint8List());
+  });
+  debugDisableShadows = true;
+}
+
+/// One theme per file, so the two run side by side.
+void shots(Brightness b) {
+  setUpAll(() {
+    SharedPreferences.setMockInitialValues({});
+    return loadFonts();
+  });
+
+  {
+    testWidgets('home, exams, concepts (${b.name})', (t) async {
+      Progress.instance.done
+        ..clear()
+        ..addAll([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      for (final (i, name) in ['home', 'review', 'exams', 'terms'].indexed) {
+        await show(t, HomeScreen(key: ValueKey(i), tab: i), b);
+        await snap(t, '${b.name}_$name');
+      }
+      await show(t, TermPage(termById('convolution')), b);
+      await snap(t, '${b.name}_term');
+    });
+
+    testWidgets('an answer, a peek at a concept, the export (${b.name})', (t) async {
+      final l = lessonAt(19);
+      await show(t, LessonPlayer(l, start: 4 + l.cards.length, shuffle: false), b);
+      await snap(t, '${b.name}_q_open');
+      await t.tap(find.text('ב'));
+      await t.pumpAndSettle();
+      await snap(t, '${b.name}_q_answered');
+      expect(Progress.instance.answers, contains(l.questions.first.id));
+      await t.tap(find.text('שאל את Claude'));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+      await t.pumpAndSettle();
+      expect(find.text('לשאול את Claude'), findsOneWidget);
+      await snap(t, '${b.name}_ask');
+
+      await show(t, TermPage(termById('convolution'), key: UniqueKey()), b);
+      showTerm(t.element(find.byType(TermPage)), termById('support')).ignore();
+      await t.pumpAndSettle();
+      await snap(t, '${b.name}_peek');
+    });
+
+    for (final l in lessons.where((l) => l.ready)) {
+      testWidgets('lesson ${l.n} (${b.name})', (t) async {
+        // Tall enough to see each page whole.
+        const size = Size(360, 1150);
+        final pages = 5 + l.cards.length + l.questions.length;
+        for (var i = 0; i < pages; i++) {
+          await show(
+            t,
+            LessonPlayer(l, key: ValueKey(i), start: i, shuffle: false),
+            b,
+            size: size,
+          );
+          for (final label in [
+            'נסה לבד, ואז הצג צעד ראשון',
+            'הצעד הבא',
+            'עוד שורה',
+            'שורה אחרונה וסכום',
+          ]) {
+            while (find.text(label).evaluate().isNotEmpty) {
+              await t.ensureVisible(find.text(label));
+              await t.tap(find.text(label));
+              await t.pump(const Duration(milliseconds: 300));
+            }
+          }
+          final wrong = t.takeException();
+          expect(wrong, isNull, reason: 'lesson ${l.n}, page $i');
+          await snap(t, '${b.name}_l${l.n}_${'$i'.padLeft(2, '0')}');
+        }
+      });
+    }
+  }
+}
